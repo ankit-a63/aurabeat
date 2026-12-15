@@ -247,7 +247,13 @@ export const YouTubeDjPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() =>
-                    sendPlayerCommand(playerStatus === 'playing' ? 'pause' : 'play')
+                    sendPlayerCommand(
+                      playerStatus === 'paused' ||
+                        playerStatus === 'idle' ||
+                        playerStatus === 'ended'
+                        ? 'play'
+                        : 'pause'
+                    )
                   }
                   aria-label="Toggle playback"
                   className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 font-mono-tech text-[11px] font-semibold transition ${
@@ -261,14 +267,6 @@ export const YouTubeDjPage: React.FC = () => {
                     {formatTime(playbackTime.current)} /{' '}
                     {formatTime(playbackTime.duration || currentTrack?.durationSeconds || 0)}
                   </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setStep('review')}
-                  className="hidden rounded-full border border-white/15 px-3 py-1.5 font-condensed text-xs text-white/75 hover:border-[#c8ff00] hover:text-white sm:inline-flex"
-                >
-                  SET LIST
                 </button>
               </>
             )}

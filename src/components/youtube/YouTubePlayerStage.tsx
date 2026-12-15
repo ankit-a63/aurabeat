@@ -140,6 +140,7 @@ export const YouTubePlayerStage: React.FC<YouTubePlayerStageProps> = ({
   const [hookNotice, setHookNotice] = useState<string | null>(null);
   const waveformRef = useRef<HTMLDivElement | null>(null);
   const draggingWaveRef = useRef(false);
+  const userPausedRef = useRef(false);
   const [showDragHint, setShowDragHint] = useState(true);
 
   // Track cumulative free 30-min guest playback seconds
@@ -158,7 +159,7 @@ export const YouTubePlayerStage: React.FC<YouTubePlayerStageProps> = ({
     return () => window.clearInterval(guestTimer);
   }, [playerStatus, user, incrementGuestSeconds]);
 
-  // Spacebar toggles Play / Pause cleanly (matching NAUX stage)
+  // Spacebar toggles Play / Pause cleanly across any active track state
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
@@ -166,12 +167,19 @@ export const YouTubePlayerStage: React.FC<YouTubePlayerStageProps> = ({
       if (!currentTrackRef.current) return;
       e.preventDefault();
       const state = useYouTubeStore.getState().playerStatus;
-      if (state === 'playing') playerRef.current?.pauseVideo();
-      else playerRef.current?.playVideo();
+      if (state === 'paused' || state === 'idle' || state === 'ended') {
+        userPausedRef.current = false;
+        setPlayerStatus('playing');
+        playerRef.current?.playVideo();
+      } else {
+        userPausedRef.current = true;
+        setPlayerStatus('paused');
+        playerRef.current?.pauseVideo();
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [setPlayerStatus]);
 
   useEffect(() => {
     if (playerStatus !== 'playing') return;
@@ -266,14 +274,18 @@ export const YouTubePlayerStage: React.FC<YouTubePlayerStageProps> = ({
                 autoplayCheckRef.current = null;
               }
               if (event.data === PlayerState.PLAYING) {
+                userPausedRef.current = false;
                 setPlayerStatus('playing');
                 setPlayerError(null);
                 setEngineActivity('youtube', true);
               } else if (event.data === PlayerState.PAUSED) {
+                userPausedRef.current = true;
                 setPlayerStatus('paused');
                 setEngineActivity('youtube', false);
               } else if (event.data === PlayerState.BUFFERING) {
-                setPlayerStatus('loading');
+                if (!userPausedRef.current) {
+                  setPlayerStatus('loading');
+                }
               } else if (event.data === PlayerState.ENDED) {
                 setEngineActivity('youtube', false);
                 if (autoAdvanceRef.current) {
@@ -318,6 +330,7 @@ export const YouTubePlayerStage: React.FC<YouTubePlayerStageProps> = ({
   }, []);
 
   useEffect(() => {
+    userPausedRef.current = false;
     playFullOverrideRef.current = false;
     setPlayFullActive(false);
     setHookNotice(null);
@@ -357,23 +370,27 @@ export const YouTubePlayerStage: React.FC<YouTubePlayerStageProps> = ({
   }, [currentTrack?.videoId, sessionStartToken, hookFirstEnabled]);
 
   useEffect(() => {
-    if (!playerCommand || !playerRef.current || !readyRef.current) return;
+    if (!playerCommand) return;
     try {
       if (playerCommand.type === 'play') {
+        userPausedRef.current = false;
         setPlayerStatus('playing');
-        playerRef.current.playVideo();
+        if (playerRef.current && readyRef.current) playerRef.current.playVideo();
       } else if (playerCommand.type === 'pause') {
+        userPausedRef.current = true;
         setPlayerStatus('paused');
-        playerRef.current.pauseVideo();
+        if (playerRef.current && readyRef.current) playerRef.current.pauseVideo();
       } else if (playerCommand.type === 'playFull') {
+        userPausedRef.current = false;
         playFullOverrideRef.current = true;
         setPlayFullActive(true);
-        playerRef.current.playVideo();
+        playerRef.current?.playVideo();
       } else if (playerCommand.type === 'seekZero') {
+        userPausedRef.current = false;
         playFullOverrideRef.current = true;
         setPlayFullActive(true);
-        playerRef.current.seekTo(0, true);
-        playerRef.current.playVideo();
+        playerRef.current?.seekTo(0, true);
+        playerRef.current?.playVideo();
       }
     } catch {
       // ignore
@@ -383,6 +400,7 @@ export const YouTubePlayerStage: React.FC<YouTubePlayerStageProps> = ({
   const handlePlayResume = () => {
     if (!playerRef.current || !currentTrack) return;
     try {
+      userPausedRef.current = false;
       setPlayerStatus('playing');
       playerRef.current.playVideo();
     } catch {
@@ -391,6 +409,7 @@ export const YouTubePlayerStage: React.FC<YouTubePlayerStageProps> = ({
   };
 
   const handlePause = () => {
+    userPausedRef.current = true;
     setPlayerStatus('paused');
     playerRef.current?.pauseVideo();
   };
@@ -487,7 +506,7 @@ export const YouTubePlayerStage: React.FC<YouTubePlayerStageProps> = ({
         <div
           className={`transition-opacity duration-300 ${
             isPausedState && currentTrack
-              ? 'opacity-20'
+              ? 'opacity-30'
               : 'ab-deck-aura rounded-2xl opacity-100'
           }`}
         >
@@ -525,10 +544,14 @@ export const YouTubePlayerStage: React.FC<YouTubePlayerStageProps> = ({
                 {currentTrack && !isPausedState && (
                   <button
                     type="button"
-                    onClick={playerStatus === 'playing' ? handlePause : handlePlayResume}
+                    onClick={
+                      playerStatus === 'playing' || playerStatus === 'loading'
+                        ? handlePause
+                        : handlePlayResume
+                    }
                     className="inline-flex items-center gap-1.5 rounded-full border border-white/15 px-3 py-1 font-condensed text-xs text-white/75 transition hover:border-[#c8ff00] hover:text-white"
                   >
-                    {playerStatus === 'playing' ? (
+                    {playerStatus === 'playing' || playerStatus === 'loading' ? (
                       <>
                         <Pause className="h-3 w-3" aria-hidden="true" />
                         PAUSE
@@ -756,12 +779,12 @@ export const YouTubePlayerStage: React.FC<YouTubePlayerStageProps> = ({
             type="button"
             onClick={handlePlayResume}
             aria-label={`Paused at ${formatTime(playbackProgress.current)}. Space or tap to resume`}
-            className="absolute inset-0 z-20 flex flex-col items-center justify-center rounded-2xl bg-transparent text-center focus:outline-none"
+            className="absolute inset-0 z-20 flex cursor-pointer flex-col items-center justify-center rounded-2xl bg-transparent text-center focus:outline-none"
           >
-            <span className="ab-paused-stamp -rotate-6 select-none font-display text-[88px] leading-none tracking-tight sm:text-[152px]">
+            <span className="ab-paused-stamp -rotate-6 select-none font-display text-[92px] leading-none tracking-tight sm:text-[168px]">
               PAUSED
             </span>
-            <span className="mt-3 font-display text-lg tracking-wider text-white/65 uppercase sm:text-xl">
+            <span className="-mt-1 font-display text-lg tracking-wider text-white/80 uppercase sm:text-2xl">
               AT {formatTime(playbackProgress.current)} &middot; SPACE OR TAP TO RESUME
             </span>
           </button>
