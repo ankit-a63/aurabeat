@@ -356,9 +356,9 @@ app.delete('/api/hooks/:videoId', async (req, res) => {
   res.json({ ok: true, deleted });
 });
 
-// Serve production build if dist exists
+// Serve production build locally when dist exists
 const distDir = path.resolve(__dirname, '..', 'dist');
-if (fs.existsSync(distDir)) {
+if (!process.env.VERCEL && fs.existsSync(distDir)) {
   app.use(express.static(distDir));
   app.get('*', (req, res, next) => {
     if (req.path.startsWith('/api/')) return next();
@@ -366,7 +366,11 @@ if (fs.existsSync(distDir)) {
   });
 }
 
-app.listen(PORT, () => {
-  console.log(`[AURABEAT API] listening on http://localhost:${PORT}`);
-  console.log(`[AURABEAT API] YouTube Data API v3 configured: ${isApiConfigured() ? 'YES' : 'NO (Starter Catalog active — set YOUTUBE_API_KEY in .env or Settings)'}`);
-});
+if (!process.env.VERCEL) {
+  app.listen(PORT, () => {
+    console.log(`[AURABEAT API] listening on http://localhost:${PORT}`);
+    console.log(`[AURABEAT API] YouTube Data API v3 configured: ${isApiConfigured() ? 'YES' : 'NO (Starter Catalog active — set YOUTUBE_API_KEY in .env or Settings)'}`);
+  });
+}
+
+export default app;

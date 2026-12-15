@@ -113,8 +113,13 @@ export async function saveCuratedHook(entry) {
     hookVerified: Boolean(entry.hookVerified),
     updatedAt: new Date().toISOString(),
   };
-  await fs.mkdir(path.dirname(HOOKS_FILE), { recursive: true });
-  await fs.writeFile(HOOKS_FILE, JSON.stringify({ hooks }, null, 2), 'utf8');
+  const targetFile = process.env.VERCEL ? '/tmp/curatedHooks.json' : HOOKS_FILE;
+  try {
+    await fs.mkdir(path.dirname(targetFile), { recursive: true });
+    await fs.writeFile(targetFile, JSON.stringify({ hooks }, null, 2), 'utf8');
+  } catch {
+    // Ignore read-only filesystem errors in serverless environments
+  }
   return hooks[entry.videoId];
 }
 
@@ -122,7 +127,12 @@ export async function deleteCuratedHook(videoId) {
   const hooks = await readCuratedHooks();
   if (!(videoId in hooks)) return false;
   delete hooks[videoId];
-  await fs.writeFile(HOOKS_FILE, JSON.stringify({ hooks }, null, 2), 'utf8');
+  const targetFile = process.env.VERCEL ? '/tmp/curatedHooks.json' : HOOKS_FILE;
+  try {
+    await fs.writeFile(targetFile, JSON.stringify({ hooks }, null, 2), 'utf8');
+  } catch {
+    // Ignore read-only filesystem errors in serverless environments
+  }
   return true;
 }
 

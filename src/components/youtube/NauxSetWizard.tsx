@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Sun, X } from 'lucide-react';
+import { fetchCatalogCounts } from '@/api/youtubeApi';
 import { useAuthStore } from '@/store/useAuthStore';
 import { EnergyLevel, YouTubeSessionConfig } from '@/types/music';
 
@@ -108,8 +109,7 @@ export const NauxSetWizard: React.FC<NauxSetWizardProps> = ({
   const [artistQuery, setArtistQuery] = useState('');
 
   useEffect(() => {
-    fetch('/api/youtube/catalog-counts')
-      .then((r) => r.json())
+    fetchCatalogCounts()
       .then((d: CatalogCountsResponse) => {
         if (!d?.ok) return;
         if (d.counts) setCounts(d.counts);
@@ -341,7 +341,7 @@ export const NauxSetWizard: React.FC<NauxSetWizardProps> = ({
                   <h3 className="mb-2.5 font-display text-base tracking-wider text-white/50 uppercase">
                     {langId}
                   </h3>
-                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4">
                     {items.map((style) => {
                       const key = `${langId}::${style.id}`;
                       const active = selectedStyles.includes(key);
@@ -350,13 +350,13 @@ export const NauxSetWizard: React.FC<NauxSetWizardProps> = ({
                           key={key}
                           type="button"
                           onClick={() => toggleStyle(langId, style.id)}
-                          className={`rounded-2xl border-2 px-5 py-4 text-left transition ${
+                          className={`min-w-0 rounded-2xl border-2 px-3.5 py-3.5 text-left transition sm:px-5 sm:py-4 ${
                             active
                               ? 'border-[#c8ff00] bg-[#c8ff00]/[0.07] shadow-[0_0_24px_rgba(200,255,0,0.16)]'
                               : 'border-white/15 bg-[#070707] hover:border-white/40'
                           }`}
                         >
-                          <div className="font-display text-2xl text-white uppercase">
+                          <div className="break-words font-display text-xl leading-tight text-white uppercase sm:text-2xl">
                             {style.label}
                           </div>
                           {style.count > 0 && (

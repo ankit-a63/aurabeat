@@ -1,4 +1,11 @@
 import { YouTubeSessionConfig, YouTubeTrack } from '@/types/music';
+import {
+  discoverFallbackSession,
+  FallbackCatalogMeta,
+  getFallbackCatalogCounts,
+  queryFallbackCatalog,
+  resolveFallbackYouTubeInput,
+} from './clientCatalogFallback';
 
 export interface YouTubeSearchResponse {
   ok: boolean;
@@ -11,7 +18,9 @@ export interface YouTubeSearchResponse {
   queryUsed?: string;
 }
 
-export async function configureYouTubeKey(apiKey: string): Promise<{ ok: boolean; configured: boolean }> {
+export async function configureYouTubeKey(
+  apiKey: string
+): Promise<{ ok: boolean; configured: boolean }> {
   const res = await fetch('/api/youtube/configure', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -26,22 +35,60 @@ export interface ApiErrorPayload {
   message: string;
 }
 
+function makeApiError(message: string, code: string, status: number): Error & { code: string; status: number } {
+  const err = new Error(message) as Error & { code: string; status: number };
+  err.code = code;
+  err.status = status;
+  return err;
+}
+
 async function parseResponse<T>(res: Response): Promise<T> {
-  const data = await res.json().catch(() => ({
-    ok: false,
-    code: 'PARSE_ERROR',
-    message: 'Invalid server response.',
-  }));
-  if (!res.ok || data.ok === false) {
-    const err = new Error(data.message || `Request failed (${res.status})`) as Error & {
-      code?: string;
-      status?: number;
-    };
-    err.code = data.code || 'API_ERROR';
-    err.status = res.status;
-    throw err;
+  const ct = (res.headers.get('content-type') || '').toLowerCase();
+  if (!ct.includes('application/json') && !ct.includes('+json')) {
+    throw makeApiError(
+      'Backend API endpoint unavailable.',
+      'NON_JSON_RESPONSE',
+      res.status || 502
+    );
+  }
+  const data = await res.json().catch(() => {
+    throw makeApiError('Backend returned invalid JSON.', 'NON_JSON_RESPONSE', res.status || 502);
+  });
+  if (!res.ok || data?.ok === false) {
+    throw makeApiError(
+      data?.message || `Request failed (${res.status})`,
+      data?.code || 'API_ERROR',
+      res.status
+    );
   }
   return data as T;
+}
+
+function isUnavailableError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return true;
+  const e = err as { code?: string; status?: number; name?: string };
+  if (e.name === 'AbortError') return false;
+  return (
+    e.code === 'NON_JSON_RESPONSE' ||
+    e.status === 404 ||
+    e.status === 405 ||
+    e.status === 502 ||
+    e.status === 503 ||
+    e.status === 504 ||
+    e instanceof TypeError
+  );
+}
+
+export async function fetchCatalogCounts(): Promise<FallbackCatalogMeta | (FallbackCatalogMeta & { apiConfigured: boolean })> {
+  try {
+    const res = await fetch('/api/youtube/catalog-counts');
+    return await parseResponse(res);
+  } catch (err) {
+    if (isUnavailableError(err)) {
+      return getFallbackCatalogCounts();
+    }
+    throw err;
+  }
 }
 
 export async function fetchYouTubeStatus(): Promise<{
@@ -49,8 +96,15 @@ export async function fetchYouTubeStatus(): Promise<{
   cache: { activeEntries: number };
   curatedHooksCount: number;
 }> {
-  const res = await fetch('/api/youtube/status');
-  return parseResponse(res);
+  try {
+    const res = await fetch('/api/youtube/status');
+    return await parseResponse(res);
+  } catch (err) {
+    if (isUnavailableError(err)) {
+      return { configured: false, cache: { activeEntries: 0 }, curatedHooksCount: 0 };
+    }
+    throw err;
+  }
 }
 
 export async function searchYouTube(params: {
@@ -76,30 +130,60 @@ export async function searchYouTube(params: {
   if (params.pageToken) sp.set('pageToken', params.pageToken);
   if (params.maxResults) sp.set('maxResults', String(params.maxResults));
 
-  const res = await fetch(`/api/youtube/search?${sp.toString()}`, {
-    signal: params.signal,
-  });
-  return parseResponse(res);
+  try {
+    const res = await fetch(`/api/youtube/search?${sp.toString()}`, {
+      signal: params.signal,
+    });
+    return await parseResponse(res);
+  } catch (err) {
+    if (isUnavailableError(err)) {
+      const tracks = await queryFallbackCatalog({
+        q: params.q,
+        language: params.language,
+        genre: params.genre,
+        mood: params.mood,
+        occasion: params.occasion,
+        energy: params.energy,
+        maxResults: params.maxResults || 24,
+      });
+      return {
+        ok: true,
+        tracks,
+        nextPageToken: null,
+        prevPageToken: null,
+        source: 'starter-catalog',
+        apiConfigured: false,
+      };
+    }
+    throw err;
+  }
 }
 
 export async function discoverYouTubeSession(
   config: YouTubeSessionConfig
 ): Promise<{ tracks: YouTubeTrack[]; estimatedDurationSeconds: number; queryUsed: string }> {
-  const res = await fetch('/api/youtube/discover', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      language: config.language,
-      genre: config.genre,
-      mood: config.mood,
-      occasion: config.occasion,
-      crowd: config.crowd,
-      energy: config.energy,
-      artists: config.artists || [],
-      targetMinutes: config.durationMinutes,
-    }),
-  });
-  return parseResponse(res);
+  try {
+    const res = await fetch('/api/youtube/discover', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        language: config.language,
+        genre: config.genre,
+        mood: config.mood,
+        occasion: config.occasion,
+        crowd: config.crowd,
+        energy: config.energy,
+        artists: config.artists || [],
+        targetMinutes: config.durationMinutes,
+      }),
+    });
+    return await parseResponse(res);
+  } catch (err) {
+    if (isUnavailableError(err)) {
+      return discoverFallbackSession(config);
+    }
+    throw err;
+  }
 }
 
 export async function fetchTrendingYouTube(
@@ -108,8 +192,16 @@ export async function fetchTrendingYouTube(
 ): Promise<{ tracks: YouTubeTrack[]; nextPageToken: string | null; regionCode: string }> {
   const sp = new URLSearchParams({ language });
   if (pageToken) sp.set('pageToken', pageToken);
-  const res = await fetch(`/api/youtube/trending?${sp.toString()}`);
-  return parseResponse(res);
+  try {
+    const res = await fetch(`/api/youtube/trending?${sp.toString()}`);
+    return await parseResponse(res);
+  } catch (err) {
+    if (isUnavailableError(err)) {
+      const tracks = await queryFallbackCatalog({ language, maxResults: 24 });
+      return { tracks, nextPageToken: null, regionCode: language === 'English' ? 'US' : 'IN' };
+    }
+    throw err;
+  }
 }
 
 export async function fetchSimilarYouTube(track: YouTubeTrack): Promise<YouTubeSearchResponse> {
@@ -120,19 +212,45 @@ export async function fetchSimilarYouTube(track: YouTubeTrack): Promise<YouTubeS
     genre: track.genre,
     language: track.language,
   });
-  const res = await fetch(`/api/youtube/similar?${sp.toString()}`);
-  return parseResponse(res);
+  try {
+    const res = await fetch(`/api/youtube/similar?${sp.toString()}`);
+    return await parseResponse(res);
+  } catch (err) {
+    if (isUnavailableError(err)) {
+      const tracks = await queryFallbackCatalog({
+        language: track.language,
+        genre: track.genre,
+        maxResults: 10,
+      });
+      return {
+        ok: true,
+        tracks,
+        nextPageToken: null,
+        prevPageToken: null,
+        source: 'starter-catalog',
+        apiConfigured: false,
+      };
+    }
+    throw err;
+  }
 }
 
 export async function resolveYouTubeInput(
   input: string
 ): Promise<{ track: YouTubeTrack; apiConfigured?: boolean }> {
-  const res = await fetch('/api/youtube/resolve', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ input }),
-  });
-  return parseResponse(res);
+  try {
+    const res = await fetch('/api/youtube/resolve', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ input }),
+    });
+    return await parseResponse(res);
+  } catch (err) {
+    if (isUnavailableError(err)) {
+      return resolveFallbackYouTubeInput(input);
+    }
+    throw err;
+  }
 }
 
 export async function fetchCuratedHooks(): Promise<{
@@ -148,8 +266,15 @@ export async function fetchCuratedHooks(): Promise<{
     updatedAt: string;
   }>;
 }> {
-  const res = await fetch('/api/hooks');
-  return parseResponse(res);
+  try {
+    const res = await fetch('/api/hooks');
+    return await parseResponse(res);
+  } catch (err) {
+    if (isUnavailableError(err)) {
+      return { hooks: [] };
+    }
+    throw err;
+  }
 }
 
 export async function saveCuratedHook(
