@@ -19,6 +19,15 @@ declare global {
           ) => void;
           prompt: () => void;
         };
+        oauth2?: {
+          initTokenClient: (config: {
+            client_id: string;
+            scope: string;
+            callback: (resp: { access_token?: string; error?: string }) => void;
+          }) => {
+            requestAccessToken: (overrideConfig?: { prompt?: string }) => void;
+          };
+        };
       };
     };
   }
@@ -63,6 +72,7 @@ export const GoogleAuthGate: React.FC<GoogleAuthGateProps> = ({ hardLock, onDism
     initAuth,
     configureGoogleClientId,
     verifyGoogleCredential,
+    verifyGoogleAccessToken,
   } = useAuthStore();
 
   const gisBtnRef = useRef<HTMLDivElement | null>(null);
@@ -105,9 +115,24 @@ export const GoogleAuthGate: React.FC<GoogleAuthGateProps> = ({ hardLock, onDism
   }, [authConfigured, googleClientId, verifyGoogleCredential]);
 
   const handleContinueWithGoogle = () => {
-    if (authConfigured && googleClientId && sdkReady && window.google?.accounts?.id) {
-      window.google.accounts.id.prompt();
-      return;
+    if (authConfigured && googleClientId && sdkReady && window.google?.accounts) {
+      if (window.google.accounts.oauth2?.initTokenClient) {
+        const client = window.google.accounts.oauth2.initTokenClient({
+          client_id: googleClientId,
+          scope: 'openid email profile',
+          callback: (resp) => {
+            if (resp.access_token) {
+              void verifyGoogleAccessToken(resp.access_token);
+            }
+          },
+        });
+        client.requestAccessToken({ prompt: 'select_account' });
+        return;
+      }
+      if (window.google.accounts.id) {
+        window.google.accounts.id.prompt();
+        return;
+      }
     }
     setShowSetup((v) => !v);
   };
@@ -202,6 +227,7 @@ export const GoogleAuthGate: React.FC<GoogleAuthGateProps> = ({ hardLock, onDism
                 if (!clientIdInput.trim()) return;
                 await configureGoogleClientId(clientIdInput);
                 setClientIdInput('');
+                setShowSetup(false);
               }}
               className="mt-6 max-w-xl space-y-3 rounded-2xl border-2 border-white/15 bg-[#0d0d0d] p-5"
             >

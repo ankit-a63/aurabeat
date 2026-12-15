@@ -20,6 +20,7 @@ import {
   readCuratedHooks,
   saveCuratedHook,
   searchYouTubeTracks,
+  verifyGoogleAccessToken,
   verifyGoogleIdToken,
 } from './youtubeService.mjs';
 
@@ -125,6 +126,15 @@ app.post('/api/auth/configure', async (req, res) => {
 app.post('/api/auth/google', async (req, res) => {
   try {
     const user = await verifyGoogleIdToken(req.body?.credential);
+    res.json({ ok: true, user });
+  } catch (err) {
+    handleApiError(res, err);
+  }
+});
+
+app.post('/api/auth/google-token', async (req, res) => {
+  try {
+    const user = await verifyGoogleAccessToken(req.body?.accessToken);
     res.json({ ok: true, user });
   } catch (err) {
     handleApiError(res, err);

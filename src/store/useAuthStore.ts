@@ -4,6 +4,7 @@ export const GUEST_LIMIT_SECONDS = 30 * 60; // 30 minutes (1800s) free without G
 
 const USER_STORAGE_KEY = 'aurabeat_google_user_v1';
 const GUEST_SEC_STORAGE_KEY = 'aurabeat_guest_seconds_v1';
+const CLIENT_ID_STORAGE_KEY = 'aurabeat_google_client_id_v1';
 
 export interface GoogleUser {
   sub: string;
@@ -35,6 +36,16 @@ function loadGuestSeconds(): number {
   }
 }
 
+function loadFallbackClientId(): string {
+  const envId = (import.meta.env.VITE_GOOGLE_CLIENT_ID || '').trim();
+  if (envId) return envId;
+  try {
+    return (localStorage.getItem(CLIENT_ID_STORAGE_KEY) || '').trim();
+  } catch {
+    return '';
+  }
+}
+
 interface AuthState {
   user: GoogleUser | null;
   guestSecondsUsed: number;
@@ -47,6 +58,7 @@ interface AuthState {
   initAuth: () => Promise<void>;
   configureGoogleClientId: (clientId: string) => Promise<void>;
   verifyGoogleCredential: (credential: string) => Promise<void>;
+  verifyGoogleAccessToken: (accessToken: string) => Promise<void>;
   signOut: () => void;
   incrementGuestSeconds: (delta?: number) => boolean;
   openAuthGate: () => void;
@@ -57,50 +69,80 @@ interface AuthState {
 export const useAuthStore = create<AuthState>((set, get) => ({
   user: typeof window !== 'undefined' ? loadStoredUser() : null,
   guestSecondsUsed: typeof window !== 'undefined' ? loadGuestSeconds() : 0,
-  googleClientId: '',
-  authConfigured: null,
+  googleClientId: typeof window !== 'undefined' ? loadFallbackClientId() : '',
+  authConfigured: typeof window !== 'undefined' && loadFallbackClientId() ? true : null,
   gateRequested: false,
   authError: null,
   isVerifying: false,
 
   initAuth: async () => {
+    const localFallback = loadFallbackClientId();
     try {
       const res = await fetch('/api/auth/config');
+      const ct = (res.headers.get('content-type') || '').toLowerCase();
+      if (!ct.includes('application/json')) {
+        set({
+          authConfigured: Boolean(localFallback),
+          googleClientId: localFallback,
+        });
+        return;
+      }
       const data = await res.json();
       if (data?.ok) {
+        const resolvedId = String(data.googleClientId || localFallback || '');
         set({
-          authConfigured: Boolean(data.configured),
-          googleClientId: String(data.googleClientId || ''),
+          authConfigured: Boolean(resolvedId),
+          googleClientId: resolvedId,
         });
       }
     } catch {
-      set({ authConfigured: false });
+      set({
+        authConfigured: Boolean(localFallback),
+        googleClientId: localFallback,
+      });
     }
   },
 
   configureGoogleClientId: async (clientId: string) => {
+    const clean = clientId.trim();
+    if (!clean.endsWith('.apps.googleusercontent.com')) {
+      const err = new Error('Enter a valid Google OAuth Web Client ID ending in .apps.googleusercontent.com');
+      set({ authError: err.message });
+      throw err;
+    }
     set({ authError: null, isVerifying: true });
     try {
+      try {
+        localStorage.setItem(CLIENT_ID_STORAGE_KEY, clean);
+      } catch {
+        // ignore storage error
+      }
       const res = await fetch('/api/auth/configure', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ clientId: clientId.trim() }),
+        body: JSON.stringify({ clientId: clean }),
       });
-      const data = await res.json();
-      if (!res.ok || !data.ok) {
-        throw new Error(data.message || 'Could not save Google Client ID.');
+      if (res.ok) {
+        const data = await res.json().catch(() => ({}));
+        set({
+          authConfigured: true,
+          googleClientId: String(data.googleClientId || clean),
+          isVerifying: false,
+        });
+        return;
       }
+      // On Vercel / remote deployments where .env writes are restricted, keep public Client ID in localStorage
       set({
         authConfigured: true,
-        googleClientId: String(data.googleClientId || clientId.trim()),
+        googleClientId: clean,
         isVerifying: false,
       });
-    } catch (err) {
+    } catch {
       set({
+        authConfigured: true,
+        googleClientId: clean,
         isVerifying: false,
-        authError: err instanceof Error ? err.message : 'Failed to configure Google Client ID.',
       });
-      throw err;
     }
   },
 
@@ -119,7 +161,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       try {
         localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(data.user));
       } catch {
-        // ignore storage failure
+        // ignore
       }
       set({
         user: data.user,
@@ -131,6 +173,57 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       set({
         isVerifying: false,
         authError: err instanceof Error ? err.message : 'Sign-in failed.',
+      });
+    }
+  },
+
+  verifyGoogleAccessToken: async (accessToken: string) => {
+    set({ isVerifying: true, authError: null });
+    try {
+      let verifiedUser: GoogleUser | null = null;
+      const res = await fetch('/api/auth/google-token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ accessToken }),
+      }).catch(() => null);
+
+      if (res && res.ok) {
+        const data = await res.json().catch(() => ({}));
+        if (data?.ok && data.user) verifiedUser = data.user;
+      } else {
+        // Direct verification via Google OAuth2 userinfo endpoint
+        const infoRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+          headers: { Authorization: `Bearer ${accessToken}` },
+        });
+        const info = await infoRes.json().catch(() => ({}));
+        if (infoRes.ok && info?.sub) {
+          verifiedUser = {
+            sub: String(info.sub),
+            name: String(info.name || info.email || 'Party Host'),
+            email: String(info.email || ''),
+            picture: String(info.picture || ''),
+          };
+        }
+      }
+
+      if (!verifiedUser) {
+        throw new Error('Could not verify your Google account.');
+      }
+      try {
+        localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(verifiedUser));
+      } catch {
+        // ignore
+      }
+      set({
+        user: verifiedUser,
+        gateRequested: false,
+        isVerifying: false,
+        authError: null,
+      });
+    } catch (err) {
+      set({
+        isVerifying: false,
+        authError: err instanceof Error ? err.message : 'Google sign-in failed.',
       });
     }
   },

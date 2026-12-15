@@ -234,6 +234,32 @@ export async function verifyGoogleIdToken(credential) {
   };
 }
 
+export async function verifyGoogleAccessToken(accessToken) {
+  const token = String(accessToken || '').trim();
+  if (!token) {
+    const err = new Error('Missing Google access token.');
+    err.code = 'MISSING_CREDENTIAL';
+    err.status = 400;
+    throw err;
+  }
+  const infoRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  const info = await infoRes.json().catch(() => ({}));
+  if (!infoRes.ok || !info.sub) {
+    const err = new Error('Invalid or expired Google access token.');
+    err.code = 'INVALID_GOOGLE_TOKEN';
+    err.status = 401;
+    throw err;
+  }
+  return {
+    sub: String(info.sub || ''),
+    name: String(info.name || info.email || 'Party Host'),
+    email: String(info.email || ''),
+    picture: String(info.picture || ''),
+  };
+}
+
 export async function fetchFreeItunesSuggestions({ q = '', language = 'Hindi', genre = 'Bollywood', limit = 10 }) {
   const term = [q, language !== 'All' ? language : '', genre !== 'All' ? genre : '', 'songs']
     .filter(Boolean)
