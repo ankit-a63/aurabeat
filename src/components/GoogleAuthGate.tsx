@@ -134,7 +134,7 @@ export const GoogleAuthGate: React.FC<GoogleAuthGateProps> = ({ hardLock, onDism
       }
     }
     setLocalError(
-      'Google OAuth Client ID is not configured yet. Add GOOGLE_CLIENT_ID in Vercel Environment Variables or Settings to enable Google Account Login.'
+      'Google Account Sign-In needs a Google OAuth Client ID configured once in Settings.'
     );
   };
 
@@ -216,13 +216,13 @@ export const GoogleAuthGate: React.FC<GoogleAuthGateProps> = ({ hardLock, onDism
           </div>
 
           {(authError || localError) && (
-            <p role="alert" className="mt-4 max-w-xl text-sm text-rose-300">
+            <p role="alert" className="mt-4 max-w-xl text-sm text-white/70">
               {authError || localError}{' '}
               {!authConfigured && (
                 <Link
                   to="/settings"
                   onClick={() => onDismiss?.()}
-                  className="text-[#c8ff00] underline hover:text-white"
+                  className="font-medium text-[#c8ff00] underline hover:text-white"
                 >
                   Open Settings &rarr;
                 </Link>
