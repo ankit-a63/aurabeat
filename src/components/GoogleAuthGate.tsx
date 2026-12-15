@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Disc3, KeyRound, X } from 'lucide-react';
+import { Disc3, X } from 'lucide-react';
 import { DeveloperCredit } from '@/components/DeveloperCredit';
 import { GUEST_LIMIT_SECONDS, useAuthStore } from '@/store/useAuthStore';
 
@@ -70,15 +70,13 @@ export const GoogleAuthGate: React.FC<GoogleAuthGateProps> = ({ hardLock, onDism
     authError,
     isVerifying,
     initAuth,
-    configureGoogleClientId,
     verifyGoogleCredential,
     verifyGoogleAccessToken,
   } = useAuthStore();
 
   const gisBtnRef = useRef<HTMLDivElement | null>(null);
-  const [showSetup, setShowSetup] = useState(false);
-  const [clientIdInput, setClientIdInput] = useState('');
   const [sdkReady, setSdkReady] = useState(false);
+  const [localError, setLocalError] = useState<string | null>(null);
 
   useEffect(() => {
     initAuth();
@@ -115,6 +113,7 @@ export const GoogleAuthGate: React.FC<GoogleAuthGateProps> = ({ hardLock, onDism
   }, [authConfigured, googleClientId, verifyGoogleCredential]);
 
   const handleContinueWithGoogle = () => {
+    setLocalError(null);
     if (authConfigured && googleClientId && sdkReady && window.google?.accounts) {
       if (window.google.accounts.oauth2?.initTokenClient) {
         const client = window.google.accounts.oauth2.initTokenClient({
@@ -134,7 +133,9 @@ export const GoogleAuthGate: React.FC<GoogleAuthGateProps> = ({ hardLock, onDism
         return;
       }
     }
-    setShowSetup((v) => !v);
+    setLocalError(
+      'Google OAuth Client ID is not configured yet. Add GOOGLE_CLIENT_ID in Vercel Environment Variables or Settings to enable Google Account Login.'
+    );
   };
 
   const remainingMin = Math.max(0, Math.ceil((GUEST_LIMIT_SECONDS - guestSecondsUsed) / 60));
@@ -214,52 +215,19 @@ export const GoogleAuthGate: React.FC<GoogleAuthGateProps> = ({ hardLock, onDism
             )}
           </div>
 
-          {authError && (
+          {(authError || localError) && (
             <p role="alert" className="mt-4 max-w-xl text-sm text-rose-300">
-              {authError}
-            </p>
-          )}
-
-          {showSetup && (
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                if (!clientIdInput.trim()) return;
-                await configureGoogleClientId(clientIdInput);
-                setClientIdInput('');
-                setShowSetup(false);
-              }}
-              className="mt-6 max-w-xl space-y-3 rounded-2xl border-2 border-white/15 bg-[#0d0d0d] p-5"
-            >
-              <div className="flex items-center gap-2 font-display text-xl text-[#c8ff00]">
-                <KeyRound className="h-4 w-4" aria-hidden="true" />
-                FREE GOOGLE SIGN-IN SETUP (GOOGLE CLOUD)
-              </div>
-              <p className="text-xs leading-relaxed text-white/65">
-                {authConfigured
-                  ? 'Google One-Tap prompt is blocked or loading—use the official Google pill above or update your Web Client ID below.'
-                  : 'Add a 100% free Google OAuth 2.0 Web Client ID to .env (GOOGLE_CLIENT_ID=) so real Google accounts can sign in cleanly. Authorized origin: '}
-                {!authConfigured && (
-                  <code className="text-[#c8ff00]">{window.location.origin}</code>
-                )}
-              </p>
-              <div className="flex flex-col gap-2 sm:flex-row">
-                <input
-                  type="text"
-                  value={clientIdInput}
-                  onChange={(e) => setClientIdInput(e.target.value)}
-                  placeholder="xxxxxx.apps.googleusercontent.com"
-                  className="min-w-0 flex-1 rounded-xl border border-white/15 bg-black px-3.5 py-2.5 text-xs text-white"
-                />
-                <button
-                  type="submit"
-                  disabled={isVerifying}
-                  className="rounded-xl bg-[#c8ff00] px-5 py-2.5 font-display text-base text-[#070707]"
+              {authError || localError}{' '}
+              {!authConfigured && (
+                <Link
+                  to="/settings"
+                  onClick={() => onDismiss?.()}
+                  className="text-[#c8ff00] underline hover:text-white"
                 >
-                  SAVE CLIENT ID
-                </button>
-              </div>
-            </form>
+                  Open Settings &rarr;
+                </Link>
+              )}
+            </p>
           )}
 
           <div className="mt-4 flex flex-wrap items-center gap-4 text-base text-white/40">
