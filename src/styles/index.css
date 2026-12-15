@@ -1,0 +1,278 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: dark;
+
+  --ab-bg-void: #070707;
+  --ab-bg-surface: #0a0a0a;
+  --ab-bg-elevated: #111111;
+  --ab-border-subtle: rgba(255, 255, 255, 0.14);
+  --ab-border-glow: rgba(200, 255, 0, 0.55);
+
+  --ab-lime: #c8ff00;
+  --ab-lime-off: #3a4500;
+  --ab-lime-glow: rgba(200, 255, 0, 0.14);
+  --ab-violet: #8b5cf6;
+  --ab-cyan: #c8ff00;
+  --ab-blue: #3b82f6;
+  --ab-silver: #cbd5e1;
+  --ab-amber: #f59e0b;
+
+  --scrollbar-thumb: #c8ff00;
+  --scrollbar-track: #070707;
+
+  accent-color: #c8ff00;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  html {
+    background-color: #070707;
+    color: #ffffff;
+    font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    margin: 0;
+    min-block-size: 100dvh;
+    background-color: #070707;
+    color: #ffffff;
+    overflow-x: clip;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  .font-display {
+    font-family: 'Anton', 'Oswald', 'Barlow Condensed', 'Inter', sans-serif;
+    letter-spacing: 0.015em;
+    font-weight: 400;
+  }
+
+  .font-condensed {
+    font-family: 'Anton', 'Oswald', 'Barlow Condensed', 'Inter', sans-serif;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+    line-height: 0.94;
+    font-weight: 400;
+  }
+
+  .font-mono-tech {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  }
+
+  :where(a:any-link, button, input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid #c8ff00;
+    outline-offset: 2px;
+  }
+
+  dialog:modal {
+    overscroll-behavior: contain;
+    max-inline-size: min(92vw, 640px);
+    max-block-size: 88dvh;
+    margin: auto;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 1rem;
+    background: #0a0a0a;
+    color: #ffffff;
+    padding: 0;
+    box-shadow: 0 30px 90px rgba(0, 0, 0, 0.96);
+  }
+
+  dialog::backdrop {
+    background: rgba(0, 0, 0, 0.86);
+    backdrop-filter: blur(8px);
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
+}
+
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+.ab-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  overscroll-behavior: contain;
+}
+
+@supports not (scrollbar-color: auto) {
+  .ab-scroll {
+    scrollbar-width: auto;
+  }
+  .ab-scroll::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  .ab-scroll::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 9999px;
+  }
+  .ab-scroll::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+  }
+}
+
+/* Stark NAUX #070707 Hairline Surfaces */
+.ab-panel {
+  background: #0a0a0a;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.ab-panel-glow {
+  background: radial-gradient(ellipse at 30% 45%, rgba(200, 255, 0, 0.1), #0a0a0a 72%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.ab-deck-aura {
+  background: radial-gradient(ellipse at 30% 48%, rgba(200, 255, 0, 0.13) 0%, rgba(200, 255, 0, 0.03) 45%, transparent 72%);
+}
+
+/* Condensed Acid-Lime Pills */
+.ab-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  border-radius: 0.65rem;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: #0c0c0c;
+  color: rgba(255, 255, 255, 0.85);
+  font-family: 'Anton', 'Oswald', 'Barlow Condensed', sans-serif;
+  font-size: 0.9rem;
+  font-weight: 400;
+  letter-spacing: 0.025em;
+  text-transform: uppercase;
+  padding: 0.48rem 0.95rem;
+  transition: all 120ms ease;
+  cursor: pointer;
+}
+
+.ab-pill:hover {
+  border-color: rgba(200, 255, 0, 0.65);
+  color: #ffffff;
+  background: #141414;
+}
+
+.ab-pill-active {
+  border-color: #c8ff00;
+  background: #c8ff00;
+  color: #070707;
+}
+
+.ab-gradient-text {
+  background: linear-gradient(100deg, #ffffff 0%, #c8ff00 75%, #8b5cf6 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Custom Range Inputs for DJ faders */
+input[type='range'].ab-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  background: #1f1f1f;
+  height: 5px;
+  border-radius: 9999px;
+  cursor: pointer;
+}
+
+input[type='range'].ab-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: #c8ff00;
+  border: 2px solid #070707;
+}
+
+input[type='range'].ab-slider::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: #c8ff00;
+  border: 2px solid #070707;
+}
+
+input[type='range'].ab-crossfader {
+  -webkit-appearance: none;
+  appearance: none;
+  background: linear-gradient(90deg, rgba(200, 255, 0, 0.42), #1d1f29, rgba(139, 92, 246, 0.38));
+  height: 8px;
+  border-radius: 9999px;
+  cursor: pointer;
+}
+
+input[type='range'].ab-crossfader::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 32px;
+  height: 22px;
+  border-radius: 4px;
+  background: #ffffff;
+  border: 2px solid #000000;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.safe-pb {
+  padding-block-end: calc(1.25rem + env(safe-area-inset-bottom, 0px));
+}
+
+@media (min-width: 1024px) {
+  .safe-pb {
+    padding-block-end: 2rem;
+  }
+}
+
+.ab-paused-stamp {
+  color: transparent;
+  -webkit-text-stroke: 2.5px #c8ff00;
+  text-shadow: 0 0 38px rgba(200, 255, 0, 0.32), 0 0 80px rgba(200, 255, 0, 0.16);
+  filter: drop-shadow(0 0 18px rgba(200, 255, 0, 0.25));
+}
+
+@keyframes abBeatBar {
+  0%, 100% {
+    transform: scaleY(0.86);
+  }
+  50% {
+    transform: scaleY(1.08);
+  }
+}
+
+.ab-beat-bar {
+  transform-origin: center;
+  animation: abBeatBar 0.56s ease-in-out infinite;
+}
