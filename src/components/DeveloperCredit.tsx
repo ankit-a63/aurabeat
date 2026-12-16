@@ -2,7 +2,9 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { ExternalLink } from 'lucide-react';
 
-const PORTFOLIO_URL = (import.meta.env.VITE_PORTFOLIO_URL || '').trim();
+const PORTFOLIO_URL = (
+  import.meta.env.VITE_PORTFOLIO_URL || 'https://ankixportfolio.vercel.app/'
+).trim();
 
 interface DeveloperCreditProps {
   compact?: boolean;

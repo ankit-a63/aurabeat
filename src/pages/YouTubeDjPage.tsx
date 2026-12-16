@@ -20,7 +20,7 @@ import { BrandLogo } from '@/components/BrandLogo';
 import { CuratorHookModal } from '@/components/youtube/CuratorHookModal';
 import { NauxSetWizard } from '@/components/youtube/NauxSetWizard';
 import { YouTubePlayerStage } from '@/components/youtube/YouTubePlayerStage';
-import { useAuthStore, GUEST_LIMIT_SECONDS } from '@/store/useAuthStore';
+import { useAuthStore } from '@/store/useAuthStore';
 import { useLocalLibraryStore } from '@/store/useLocalLibraryStore';
 import { useYouTubeStore } from '@/store/useYouTubeStore';
 import { YouTubeSessionConfig, YouTubeTrack } from '@/types/music';
@@ -72,11 +72,8 @@ export const YouTubeDjPage: React.FC = () => {
     clearQueue,
   } = useYouTubeStore();
 
-  const { user, guestSecondsUsed, openAuthGate } = useAuthStore();
+  const { user } = useAuthStore();
   const { recordSession } = useLocalLibraryStore();
-
-  const guestRemainingSec = Math.max(0, GUEST_LIMIT_SECONDS - guestSecondsUsed);
-  const guestLocked = !user && guestRemainingSec <= 0;
 
   const [searchParams] = useSearchParams();
   const initialView = searchParams.get('view');
@@ -109,10 +106,6 @@ export const YouTubeDjPage: React.FC = () => {
   }, [step]);
 
   const handleBuildSet = async (overrideCfg?: YouTubeSessionConfig) => {
-    if (guestLocked) {
-      openAuthGate();
-      return;
-    }
     const finalConfig = overrideCfg || config;
     setConfig(finalConfig);
     setDiscovering(true, null);
@@ -139,10 +132,6 @@ export const YouTubeDjPage: React.FC = () => {
 
   const handleApproveAndPlay = async () => {
     if (queue.length === 0) return;
-    if (guestLocked) {
-      openAuthGate();
-      return;
-    }
     setStep('stage');
     if (currentIndex === -1) selectTrackIndex(0);
     else sendPlayerCommand('play');
@@ -209,18 +198,7 @@ export const YouTubeDjPage: React.FC = () => {
           )}
 
           <div className="flex items-center gap-2">
-            {/* 30-Minute Guest Meter / Google User Status */}
-            {!user ? (
-              <button
-                type="button"
-                onClick={openAuthGate}
-                title="30-minute free guest pass — sign in with Google for unlimited playback"
-                className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-[#0c0c0c] px-3 py-1 font-mono-tech text-[11px] text-[#c8ff00] hover:border-[#c8ff00]"
-              >
-                <span className="hidden sm:inline">FREE</span>
-                <span>{formatTime(guestRemainingSec)}</span>
-              </button>
-            ) : (
+            {user && (
               <span className="hidden items-center gap-1.5 rounded-full border border-[#c8ff00]/40 bg-[#c8ff00]/10 px-3 py-1 font-condensed text-xs text-[#c8ff00] sm:inline-flex">
                 ● {user.name.split(' ')[0]}
               </span>

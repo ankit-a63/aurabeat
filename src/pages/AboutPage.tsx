@@ -1,7 +1,9 @@
 import React from 'react';
 import { CheckCircle2, ExternalLink, Info, ShieldAlert, Sliders, User, Youtube } from 'lucide-react';
 
-const PORTFOLIO_URL = (import.meta.env.VITE_PORTFOLIO_URL || '').trim();
+const PORTFOLIO_URL = (
+  import.meta.env.VITE_PORTFOLIO_URL || 'https://ankixportfolio.vercel.app/'
+).trim();
 
 export const AboutPage: React.FC = () => {
   return (
@@ -78,11 +80,11 @@ export const AboutPage: React.FC = () => {
             </li>
             <li className="flex gap-2">
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#c8ff00]" aria-hidden="true" />
-              Plays 45s DJ Set Mix Cuts by default (unless you tap PLAY FULL) or exact curator-verified IN/OUT hook windows.
+              Plays full songs by default (with optional DJ Mix Cut toggle) or curator-verified IN/OUT hook windows.
             </li>
             <li className="flex gap-2">
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#c8ff00]" aria-hidden="true" />
-              30-minute free guest pass before optional Google OAuth 2.0 sign-in; YouTube audio is never analyzed.
+              100% free &amp; unlimited playback with no mandatory login wall; YouTube audio is never analyzed.
             </li>
           </ul>
         </section>

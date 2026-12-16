@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertTriangle, Pause, Play, RefreshCw, Sparkles } from 'lucide-react';
 import { saveCuratedHook } from '@/api/youtubeApi';
-import { useAuthStore } from '@/store/useAuthStore';
 import { useYouTubeStore } from '@/store/useYouTubeStore';
 import { useSettingsStore } from '@/store/useSettingsStore';
 import { formatTime, getTrackMixOutSeconds } from '@/utils/format';
@@ -118,7 +117,6 @@ export const YouTubePlayerStage: React.FC<YouTubePlayerStageProps> = ({
     nextTrack,
   } = useYouTubeStore();
 
-  const { user, incrementGuestSeconds } = useAuthStore();
   const { setEngineActivity } = useSettingsStore();
 
   const currentTrack = currentIndex >= 0 ? queue[currentIndex] : undefined;
@@ -142,22 +140,6 @@ export const YouTubePlayerStage: React.FC<YouTubePlayerStageProps> = ({
   const draggingWaveRef = useRef(false);
   const userPausedRef = useRef(false);
   const [showDragHint, setShowDragHint] = useState(true);
-
-  // Track cumulative free 30-min guest playback seconds
-  useEffect(() => {
-    if (playerStatus !== 'playing' || user) return;
-    const guestTimer = window.setInterval(() => {
-      const hitLimit = incrementGuestSeconds(1);
-      if (hitLimit) {
-        try {
-          playerRef.current?.pauseVideo();
-        } catch {
-          // ignore
-        }
-      }
-    }, 1000);
-    return () => window.clearInterval(guestTimer);
-  }, [playerStatus, user, incrementGuestSeconds]);
 
   // Spacebar toggles Play / Pause cleanly across any active track state
   useEffect(() => {

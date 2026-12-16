@@ -4,7 +4,6 @@ import { ArrowRight, Disc3 } from 'lucide-react';
 import { discoverYouTubeSession } from '@/api/youtubeApi';
 import { BrandLogo } from '@/components/BrandLogo';
 import { NauxSetWizard } from '@/components/youtube/NauxSetWizard';
-import { useAuthStore, GUEST_LIMIT_SECONDS } from '@/store/useAuthStore';
 import { useYouTubeStore } from '@/store/useYouTubeStore';
 import { YouTubeSessionConfig } from '@/types/music';
 
@@ -31,7 +30,6 @@ export const LandingPage: React.FC = () => {
     setDiscovering,
     startSession,
   } = useYouTubeStore();
-  const { user, guestSecondsUsed, openAuthGate } = useAuthStore();
 
   useEffect(() => {
     const onScroll = () => {
@@ -50,10 +48,6 @@ export const LandingPage: React.FC = () => {
   }, []);
 
   const handleFrontBuildSet = async (override?: YouTubeSessionConfig) => {
-    if (!user && guestSecondsUsed >= GUEST_LIMIT_SECONDS) {
-      openAuthGate();
-      return;
-    }
     const targetCfg = override || config;
     setConfig(targetCfg);
     setDiscovering(true, null);

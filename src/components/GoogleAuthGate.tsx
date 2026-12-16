@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Disc3, X } from 'lucide-react';
 import { DeveloperCredit } from '@/components/DeveloperCredit';
-import { GUEST_LIMIT_SECONDS, useAuthStore } from '@/store/useAuthStore';
+import { useAuthStore } from '@/store/useAuthStore';
 
 declare global {
   interface Window {
@@ -64,7 +64,6 @@ interface GoogleAuthGateProps {
 
 export const GoogleAuthGate: React.FC<GoogleAuthGateProps> = ({ hardLock, onDismiss }) => {
   const {
-    guestSecondsUsed,
     googleClientId,
     authConfigured,
     authError,
@@ -142,8 +141,6 @@ export const GoogleAuthGate: React.FC<GoogleAuthGateProps> = ({ hardLock, onDism
     );
   };
 
-  const remainingMin = Math.max(0, Math.ceil((GUEST_LIMIT_SECONDS - guestSecondsUsed) / 60));
-
   return (
     <div
       role="dialog"
@@ -179,9 +176,7 @@ export const GoogleAuthGate: React.FC<GoogleAuthGateProps> = ({ hardLock, onDism
           </h1>
 
           <p className="mt-6 max-w-2xl text-xl text-white/65 md:text-2xl">
-            {hardLock
-              ? 'Your 30 minutes on us are up. Sign in with Google to play unlimited sets, keep your playlists, and play anytime.'
-              : `You have ${remainingMin} min left on your free 30-minute guest pass. Sign in with Google for unlimited sets anytime.`}
+            AURABEAT is 100% free &amp; unlimited — no login required to play full sets anytime.
           </p>
 
           <div className="mt-10 flex flex-col gap-4 md:items-start">

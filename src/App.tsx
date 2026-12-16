@@ -12,7 +12,7 @@ import { PlaylistsPage } from '@/pages/PlaylistsPage';
 import { SettingsPage } from '@/pages/SettingsPage';
 import { VisualizerPage } from '@/pages/VisualizerPage';
 import { YouTubeDjPage } from '@/pages/YouTubeDjPage';
-import { GUEST_LIMIT_SECONDS, useAuthStore } from '@/store/useAuthStore';
+import { useAuthStore } from '@/store/useAuthStore';
 import { useLocalLibraryStore } from '@/store/useLocalLibraryStore';
 
 const PAGE_TITLES: Record<string, string> = {
@@ -38,13 +38,10 @@ const RouteTitleSync: React.FC = () => {
 };
 
 const AuthGateMount: React.FC = () => {
-  const { pathname } = useLocation();
-  const { user, guestSecondsUsed, gateRequested, closeAuthGate } = useAuthStore();
-  const hardLock = !user && guestSecondsUsed >= GUEST_LIMIT_SECONDS && pathname === '/youtube-dj';
-  const isOpen = gateRequested || hardLock;
+  const { gateRequested, closeAuthGate } = useAuthStore();
 
-  if (!isOpen) return null;
-  return <GoogleAuthGate hardLock={hardLock} onDismiss={closeAuthGate} />;
+  if (!gateRequested) return null;
+  return <GoogleAuthGate hardLock={false} onDismiss={closeAuthGate} />;
 };
 
 export const App: React.FC = () => {

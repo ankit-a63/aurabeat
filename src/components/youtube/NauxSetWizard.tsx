@@ -215,29 +215,19 @@ export const NauxSetWizard: React.FC<NauxSetWizardProps> = ({
 
   return (
     <div className={`mx-auto w-full max-w-[920px] ${embedded ? '' : 'py-4'}`}>
-      {/* Top Right Header: Account / MY SETS + X / 5 + Close X */}
+      {/* Top Right Header: Account badge (if signed in) + X / 5 + Close X */}
       <div className="mb-3 flex items-center justify-end gap-3.5 font-display text-lg tracking-wide text-white/55">
-        {wizardStep === 1 ? (
-          user ? (
-            <button
-              type="button"
-              onClick={openAuthGate}
-              className="inline-flex items-center gap-2 text-white hover:text-[#c8ff00]"
-            >
-              <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[#c8ff00] font-display text-xs text-[#070707]">
-                {userInitial}
-              </span>
-              <span>MY SETS</span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={openAuthGate}
-              className="hover:text-[#c8ff00]"
-            >
-              SIGN IN
-            </button>
-          )
+        {wizardStep === 1 && user ? (
+          <button
+            type="button"
+            onClick={openAuthGate}
+            className="inline-flex items-center gap-2 text-white hover:text-[#c8ff00]"
+          >
+            <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[#c8ff00] font-display text-xs text-[#070707]">
+              {userInitial}
+            </span>
+            <span>MY SETS</span>
+          </button>
         ) : null}
 
         <span className="tabular-nums text-white/45">{wizardStep} / 5</span>

@@ -12,12 +12,12 @@ import {
 import { configureYouTubeKey, fetchYouTubeStatus } from '@/api/youtubeApi';
 import { localDjEngine } from '@/audio/localDjEngine';
 import { getStorageUsage } from '@/db/aurabeatDb';
-import { GUEST_LIMIT_SECONDS, useAuthStore } from '@/store/useAuthStore';
+import { useAuthStore } from '@/store/useAuthStore';
 import { useLocalLibraryStore } from '@/store/useLocalLibraryStore';
 import { useSettingsStore } from '@/store/useSettingsStore';
 import { useYouTubeStore } from '@/store/useYouTubeStore';
 import { QualityPreset } from '@/types/music';
-import { formatBytes, formatTime } from '@/utils/format';
+import { formatBytes } from '@/utils/format';
 
 export const SettingsPage: React.FC = () => {
   const {
@@ -37,7 +37,6 @@ export const SettingsPage: React.FC = () => {
   const { curatorPasscode, setCuratorPasscode } = useYouTubeStore();
   const {
     user,
-    guestSecondsUsed,
     authConfigured,
     configureGoogleClientId,
     openAuthGate,
@@ -277,9 +276,7 @@ export const SettingsPage: React.FC = () => {
             <div className="flex items-center justify-between text-xs">
               <span className="text-slate-400">
                 Google Sign-In ({authConfigured ? 'Configured' : 'Optional'}) ·{' '}
-                {user
-                  ? `Signed in: ${user.name}`
-                  : `Free Guest Left: ${formatTime(Math.max(0, GUEST_LIMIT_SECONDS - guestSecondsUsed))}`}
+                {user ? `Signed in: ${user.name}` : 'Access: Unlimited Free (No Login Required)'}
               </span>
               {user ? (
                 <button
