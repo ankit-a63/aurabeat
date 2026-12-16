@@ -36,11 +36,18 @@ function loadGuestSeconds(): number {
   }
 }
 
+function sanitizeClientId(raw: string): string {
+  const clean = String(raw || '')
+    .replace(/^["'\s]+|["'\s]+$/g, '')
+    .trim();
+  return /^[0-9]+-[a-z0-9_-]+\.apps\.googleusercontent\.com$/i.test(clean) ? clean : '';
+}
+
 function loadFallbackClientId(): string {
-  const envId = (import.meta.env.VITE_GOOGLE_CLIENT_ID || '').trim();
+  const envId = sanitizeClientId(import.meta.env.VITE_GOOGLE_CLIENT_ID || '');
   if (envId) return envId;
   try {
-    return (localStorage.getItem(CLIENT_ID_STORAGE_KEY) || '').trim();
+    return sanitizeClientId(localStorage.getItem(CLIENT_ID_STORAGE_KEY) || '');
   } catch {
     return '';
   }
@@ -89,7 +96,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       }
       const data = await res.json();
       if (data?.ok) {
-        const resolvedId = String(data.googleClientId || localFallback || '');
+        const resolvedId = sanitizeClientId(data.googleClientId || '') || localFallback;
         set({
           authConfigured: Boolean(resolvedId),
           googleClientId: resolvedId,
@@ -104,9 +111,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   configureGoogleClientId: async (clientId: string) => {
-    const clean = clientId.trim();
-    if (!clean.endsWith('.apps.googleusercontent.com')) {
-      const err = new Error('Enter a valid Google OAuth Web Client ID ending in .apps.googleusercontent.com');
+    const clean = sanitizeClientId(clientId);
+    if (!clean) {
+      const err = new Error('Enter a valid Google OAuth Web Client ID (e.g. 123456-abc.apps.googleusercontent.com)');
       set({ authError: err.message });
       throw err;
     }

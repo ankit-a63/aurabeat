@@ -83,6 +83,10 @@ export const GoogleAuthGate: React.FC<GoogleAuthGateProps> = ({ hardLock, onDism
   }, [initAuth]);
 
   useEffect(() => {
+    if (authConfigured) setLocalError(null);
+  }, [authConfigured]);
+
+  useEffect(() => {
     if (!authConfigured || !googleClientId) return;
     let cancelled = false;
     ensureGoogleIdentityScript()

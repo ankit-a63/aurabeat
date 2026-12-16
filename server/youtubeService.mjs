@@ -190,8 +190,10 @@ export async function configureYouTubeApiKey(rawKey) {
 }
 
 export async function configureGoogleClientId(rawClientId) {
-  const clientId = String(rawClientId || '').trim();
-  if (!clientId || !clientId.endsWith('.apps.googleusercontent.com')) {
+  const clientId = String(rawClientId || '')
+    .replace(/^["'\s]+|["'\s]+$/g, '')
+    .trim();
+  if (!/^[0-9]+-[a-z0-9_-]+\.apps\.googleusercontent\.com$/i.test(clientId)) {
     const err = new Error('Enter a valid Google OAuth Web Client ID ending in .apps.googleusercontent.com');
     err.code = 'INVALID_GOOGLE_CLIENT_ID';
     err.status = 400;
@@ -203,7 +205,9 @@ export async function configureGoogleClientId(rawClientId) {
 
 export async function verifyGoogleIdToken(credential) {
   const token = String(credential || '').trim();
-  const expectedAud = (process.env.GOOGLE_CLIENT_ID || '').trim();
+  const expectedAud = (process.env.GOOGLE_CLIENT_ID || '')
+    .replace(/^["'\s]+|["'\s]+$/g, '')
+    .trim();
   if (!expectedAud) {
     const err = new Error('GOOGLE_CLIENT_ID is not configured on the server.');
     err.code = 'GOOGLE_AUTH_UNCONFIGURED';

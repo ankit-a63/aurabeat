@@ -99,11 +99,14 @@ app.post('/api/youtube/configure', async (req, res) => {
 
 // Google OAuth 2.0 (GIS) Configuration & Token Verification
 app.get('/api/auth/config', (_req, res) => {
-  const googleClientId = (process.env.GOOGLE_CLIENT_ID || '').trim();
+  const googleClientId = (process.env.GOOGLE_CLIENT_ID || '')
+    .replace(/^["'\s]+|["'\s]+$/g, '')
+    .trim();
+  const isValidFormat = /^[0-9]+-[a-z0-9_-]+\.apps\.googleusercontent\.com$/i.test(googleClientId);
   res.json({
     ok: true,
-    configured: googleClientId.length > 0,
-    googleClientId,
+    configured: isValidFormat,
+    googleClientId: isValidFormat ? googleClientId : '',
   });
 });
 
