@@ -1,8 +1,9 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import {
   Compass,
   Disc3,
+  Download,
   History,
   Info,
   Library,
@@ -41,6 +42,31 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
   const drawerRef = useRef<HTMLDialogElement | null>(null);
   const location = useLocation();
   const { user, openAuthGate, signOut } = useAuthStore();
+  const [installReady, setInstallReady] = useState(
+    () => typeof window !== 'undefined' && Boolean((window as Window & { __aurabeatInstallPrompt?: unknown }).__aurabeatInstallPrompt)
+  );
+
+  useEffect(() => {
+    const onAvail = () => setInstallReady(true);
+    window.addEventListener('aurabeat:install-available', onAvail);
+    return () => window.removeEventListener('aurabeat:install-available', onAvail);
+  }, []);
+
+  const handleInstallApp = async () => {
+    const w = window as Window & {
+      __aurabeatInstallPrompt?: {
+        prompt: () => Promise<void>;
+        userChoice: Promise<{ outcome: string }>;
+      };
+    };
+    const promptEv = w.__aurabeatInstallPrompt;
+    if (!promptEv) return;
+    await promptEv.prompt();
+    await promptEv.userChoice.catch(() => null);
+    w.__aurabeatInstallPrompt = undefined;
+    setInstallReady(false);
+    closeDrawer();
+  };
 
   const isLanding = location.pathname === '/';
   const isYouTubeStage = location.pathname === '/youtube-dj';
@@ -194,6 +220,16 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           </div>
 
           <div className="space-y-3">
+            {installReady && (
+              <button
+                type="button"
+                onClick={handleInstallApp}
+                className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#c8ff00] bg-[#c8ff00]/15 py-2.5 font-display text-base text-[#c8ff00] transition hover:bg-[#c8ff00] hover:text-[#070707]"
+              >
+                <Download className="h-4 w-4" aria-hidden="true" />
+                INSTALL AURABEAT APP
+              </button>
+            )}
             {user ? (
               <div className="flex items-center justify-between gap-2 rounded-xl border border-white/15 bg-[#0c0c0c] p-3 text-xs">
                 <div className="min-w-0">
