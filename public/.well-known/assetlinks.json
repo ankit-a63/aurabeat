@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.vercel.aurabeatt.twa",
+      "sha256_cert_fingerprints": [
+        "89:6D:AA:A4:CE:3D:64:B5:BD:75:BC:4B:4F:DC:38:6F:76:9F:C6:AE:7A:4B:70:C5:2A:72:5C:04:59:2D:CB:0A"
+      ]
+    }
+  }
+]

@@ -372,7 +372,7 @@ app.delete('/api/hooks/:videoId', async (req, res) => {
 // Serve production build locally when dist exists
 const distDir = path.resolve(__dirname, '..', 'dist');
 if (!process.env.VERCEL && fs.existsSync(distDir)) {
-  app.use(express.static(distDir));
+  app.use(express.static(distDir, { dotfiles: 'allow' }));
   app.get('*', (req, res, next) => {
     if (req.path.startsWith('/api/')) return next();
     res.sendFile(path.join(distDir, 'index.html'));
