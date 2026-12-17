@@ -1,10 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, Pause, Play, RefreshCw, Sparkles } from 'lucide-react';
+import { AlertTriangle, Pause, Play, RefreshCw, Smartphone, Sparkles } from 'lucide-react';
 import { saveCuratedHook } from '@/api/youtubeApi';
 import { useYouTubeStore } from '@/store/useYouTubeStore';
 import { useSettingsStore } from '@/store/useSettingsStore';
 import { formatTime, getTrackMixOutSeconds } from '@/utils/format';
+import {
+  acquireScreenWakeLock,
+  clearMediaSession,
+  releaseScreenWakeLock,
+  syncMediaSession,
+} from '@/utils/mediaSessionHelper';
 
 declare global {
   interface Window {
@@ -136,10 +142,80 @@ export const YouTubePlayerStage: React.FC<YouTubePlayerStageProps> = ({
   const [playbackProgress, setPlaybackProgress] = useState({ current: 0, duration: 0 });
   const [playFullActive, setPlayFullActive] = useState(false);
   const [hookNotice, setHookNotice] = useState<string | null>(null);
+  const [keepScreenAwake, setKeepScreenAwake] = useState(true);
+  const [wakeLockActive, setWakeLockActive] = useState(false);
   const waveformRef = useRef<HTMLDivElement | null>(null);
   const draggingWaveRef = useRef(false);
   const userPausedRef = useRef(false);
   const [showDragHint, setShowDragHint] = useState(true);
+
+  // Sync MediaSession metadata + Android lock-screen/notification controls
+  useEffect(() => {
+    if (!currentTrack) {
+      clearMediaSession();
+      return;
+    }
+    const msState =
+      playerStatus === 'playing' || playerStatus === 'loading'
+        ? 'playing'
+        : playerStatus === 'paused'
+          ? 'paused'
+          : 'none';
+    syncMediaSession(
+      {
+        title: currentTrack.title,
+        artist: currentTrack.artist,
+        album: 'AURABEAT AI DJ',
+        artworkUrl: currentTrack.thumbnail,
+      },
+      msState,
+      {
+        onPlay: () => {
+          userPausedRef.current = false;
+          setPlayerStatus('playing');
+          playerRef.current?.playVideo();
+        },
+        onPause: () => {
+          userPausedRef.current = true;
+          setPlayerStatus('paused');
+          playerRef.current?.pauseVideo();
+        },
+        onNextTrack: () => {
+          useYouTubeStore.getState().nextTrack();
+        },
+        onPreviousTrack: () => {
+          useYouTubeStore.getState().prevTrack();
+        },
+      }
+    );
+  }, [currentTrack, playerStatus, setPlayerStatus]);
+
+  // Keep phone screen awake during party playback so Android does not sleep & pause YouTube
+  useEffect(() => {
+    let active = true;
+    const syncWake = async () => {
+      if (keepScreenAwake && playerStatus === 'playing' && !document.hidden) {
+        const ok = await acquireScreenWakeLock();
+        if (active) setWakeLockActive(ok);
+      } else {
+        await releaseScreenWakeLock();
+        if (active) setWakeLockActive(false);
+      }
+    };
+    void syncWake();
+
+    const onVisibility = () => {
+      if (!document.hidden) {
+        void syncWake();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      active = false;
+      document.removeEventListener('visibilitychange', onVisibility);
+      void releaseScreenWakeLock();
+    };
+  }, [keepScreenAwake, playerStatus]);
 
   // Spacebar toggles Play / Pause cleanly across any active track state
   useEffect(() => {
@@ -521,6 +597,23 @@ export const YouTubePlayerStage: React.FC<YouTubePlayerStageProps> = ({
                       PLAYING FULL
                     </span>
                   )}
+                  <button
+                    type="button"
+                    onClick={() => setKeepScreenAwake((v) => !v)}
+                    title="Prevents your phone screen from auto-locking and pausing YouTube playback"
+                    className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-condensed text-[11px] transition ${
+                      keepScreenAwake
+                        ? 'border-[#c8ff00]/50 bg-[#c8ff00]/10 text-[#c8ff00]'
+                        : 'border-white/15 text-white/45 hover:text-white/75'
+                    }`}
+                  >
+                    <Smartphone className="h-3 w-3" aria-hidden="true" />
+                    {keepScreenAwake
+                      ? wakeLockActive
+                        ? 'SCREEN AWAKE · ON'
+                        : 'KEEP SCREEN ON'
+                      : 'SCREEN SLEEP · ALLOWED'}
+                  </button>
                 </div>
 
                 {currentTrack && !isPausedState && (
@@ -783,9 +876,9 @@ export const YouTubePlayerStage: React.FC<YouTubePlayerStageProps> = ({
             OFFICIAL YOUTUBE PLAYER (REQUIRED VISIBLE BY YOUTUBE TERMS)
           </div>
           <p className="max-w-xl text-xs leading-relaxed text-white/55">
-            YouTube API Services Terms prohibit hidden or audio-only YouTube playback, so the
-            official 240×200 player remains visible here. Want 100% audio-only DJ mixing with zero
-            video and real BPM crossfades?{' '}
+            YouTube policy pauses embedded YouTube videos if your phone screen locks or the app goes
+            to background (AURABEAT keeps <strong>SCREEN AWAKE</strong> on while playing so music
+            doesn&apos;t cut off). Want 100% background &amp; lock-screen playback with zero video?{' '}
             <Link to="/studio" className="font-semibold text-[#c8ff00] hover:underline">
               Open Local DJ Studio &rarr;
             </Link>

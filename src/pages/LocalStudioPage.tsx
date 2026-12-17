@@ -1,17 +1,18 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Disc3, Sparkles, Upload } from 'lucide-react';
-import { DeckId } from '@/audio/localDjEngine';
+import { DeckId, localDjEngine } from '@/audio/localDjEngine';
 import { DeckPanel } from '@/components/studio/DeckPanel';
 import { MixerConsole } from '@/components/studio/MixerConsole';
 import { TrackPickerModal } from '@/components/studio/TrackPickerModal';
 import { useLocalLibraryStore } from '@/store/useLocalLibraryStore';
 import { useStudioStore } from '@/store/useStudioStore';
 import { computeTrackCompatibility, formatTime } from '@/utils/format';
+import { clearMediaSession, syncMediaSession } from '@/utils/mediaSessionHelper';
 
 export const LocalStudioPage: React.FC = () => {
   const { tracks, importFiles, isImporting } = useLocalLibraryStore();
-  const { deckA, deckB, loadTrackToDeck, syncTimeFromEngine } = useStudioStore();
+  const { deckA, deckB, loadTrackToDeck, togglePlay, syncTimeFromEngine } = useStudioStore();
 
   const [pickerTarget, setPickerTarget] = useState<DeckId | null>(null);
   const [mobileTab, setMobileTab] = useState<'deckA' | 'mixer' | 'deckB' | 'compatible'>('deckA');
@@ -38,6 +39,52 @@ export const LocalStudioPage: React.FC = () => {
     if (deckB.trackId) return tracks.find((t) => t.id === deckB.trackId) || null;
     return null;
   }, [deckA.isPlaying, deckA.trackId, deckB.isPlaying, deckB.trackId, tracks]);
+
+  // Register Android / OS lock-screen media controls & keep AudioContext resumed for background playback
+  useEffect(() => {
+    const anyPlaying = deckA.isPlaying || deckB.isPlaying;
+    if (!activeReferenceTrack) {
+      clearMediaSession();
+      return;
+    }
+
+    const activeDeckId: DeckId =
+      deckA.isPlaying || (!deckB.isPlaying && deckA.trackId === activeReferenceTrack.id) ? 'A' : 'B';
+
+    syncMediaSession(
+      {
+        title: activeReferenceTrack.title,
+        artist: activeReferenceTrack.artist,
+        album: 'AURABEAT Local DJ Studio',
+        artworkUrl: activeReferenceTrack.artworkDataUrl,
+      },
+      anyPlaying ? 'playing' : 'paused',
+      {
+        onPlay: () => {
+          const s = useStudioStore.getState();
+          if (!s.deckA.isPlaying && !s.deckB.isPlaying) {
+            void togglePlay(activeDeckId);
+          }
+        },
+        onPause: () => {
+          const s = useStudioStore.getState();
+          if (s.deckA.isPlaying) void togglePlay('A');
+          if (s.deckB.isPlaying) void togglePlay('B');
+        },
+      }
+    );
+  }, [activeReferenceTrack, deckA.isPlaying, deckB.isPlaying, deckA.trackId, togglePlay]);
+
+  useEffect(() => {
+    const keepAudioAlive = () => {
+      const s = useStudioStore.getState();
+      if (s.deckA.isPlaying || s.deckB.isPlaying) {
+        localDjEngine.ensureContext();
+      }
+    };
+    document.addEventListener('visibilitychange', keepAudioAlive);
+    return () => document.removeEventListener('visibilitychange', keepAudioAlive);
+  }, []);
 
   const compatibleSuggestions = useMemo(() => {
     if (!activeReferenceTrack) return [];
