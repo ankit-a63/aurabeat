@@ -8,7 +8,11 @@ import { TrackPickerModal } from '@/components/studio/TrackPickerModal';
 import { useLocalLibraryStore } from '@/store/useLocalLibraryStore';
 import { useStudioStore } from '@/store/useStudioStore';
 import { computeTrackCompatibility, formatTime } from '@/utils/format';
-import { clearMediaSession, syncMediaSession } from '@/utils/mediaSessionHelper';
+import {
+  clearMediaSession,
+  syncMediaPosition,
+  syncMediaSession,
+} from '@/utils/mediaSessionHelper';
 
 export const LocalStudioPage: React.FC = () => {
   const { tracks, importFiles, isImporting } = useLocalLibraryStore();
@@ -50,6 +54,7 @@ export const LocalStudioPage: React.FC = () => {
 
     const activeDeckId: DeckId =
       deckA.isPlaying || (!deckB.isPlaying && deckA.trackId === activeReferenceTrack.id) ? 'A' : 'B';
+    const activeDeckState = activeDeckId === 'A' ? deckA : deckB;
 
     syncMediaSession(
       {
@@ -73,7 +78,25 @@ export const LocalStudioPage: React.FC = () => {
         },
       }
     );
-  }, [activeReferenceTrack, deckA.isPlaying, deckB.isPlaying, deckA.trackId, togglePlay]);
+
+    if (activeDeckState.duration > 0) {
+      syncMediaPosition(
+        activeDeckState.duration,
+        activeDeckState.currentTime,
+        activeDeckState.playbackRate
+      );
+    }
+  }, [
+    activeReferenceTrack,
+    deckA.isPlaying,
+    deckB.isPlaying,
+    deckA.trackId,
+    deckA.duration,
+    deckB.duration,
+    deckA.playbackRate,
+    deckB.playbackRate,
+    togglePlay,
+  ]);
 
   useEffect(() => {
     const keepAudioAlive = () => {

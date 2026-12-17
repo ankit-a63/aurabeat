@@ -42,7 +42,15 @@ class LocalDjAudioEngine {
       const Ctx =
         window.AudioContext ||
         (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      this.ctx = new Ctx({ latencyHint: 'interactive' });
+      this.ctx = new Ctx({ latencyHint: 'playback' });
+      this.ctx.addEventListener('statechange', () => {
+        if (
+          this.ctx?.state === 'suspended' &&
+          (!this.decks.A?.audio.paused || !this.decks.B?.audio.paused)
+        ) {
+          this.ctx.resume().catch(() => {});
+        }
+      });
 
       this.masterGain = this.ctx.createGain();
       this.masterGain.gain.value = this.masterVolume;

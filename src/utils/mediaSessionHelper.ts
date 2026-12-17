@@ -67,6 +67,34 @@ export function clearMediaSession(): void {
   syncMediaSession(null, 'none', {});
 }
 
+export function syncMediaPosition(
+  duration: number,
+  position: number,
+  playbackRate = 1
+): void {
+  if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
+  const ms = navigator.mediaSession as MediaSession & {
+    setPositionState?: (state?: {
+      duration?: number;
+      playbackRate?: number;
+      position?: number;
+    }) => void;
+  };
+  if (typeof ms.setPositionState !== 'function') return;
+  if (!Number.isFinite(duration) || duration <= 0) return;
+  const safePos = Math.max(0, Math.min(duration, Number.isFinite(position) ? position : 0));
+  const safeRate = Number.isFinite(playbackRate) && playbackRate > 0 ? playbackRate : 1;
+  try {
+    ms.setPositionState({
+      duration,
+      playbackRate: safeRate,
+      position: safePos,
+    });
+  } catch {
+    // ignore invalid position bounds on some browsers
+  }
+}
+
 interface WakeLockSentinelLike {
   released: boolean;
   release: () => Promise<void>;
