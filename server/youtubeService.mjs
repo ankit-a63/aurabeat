@@ -804,6 +804,8 @@ export async function discoverSessionQueue({
   energy = 'High',
   artists = [],
   targetMinutes = 30,
+  excludeVideoIds = [],
+  pageToken = '',
 }) {
   const result = await searchYouTubeTracks({
     q: '',
@@ -814,16 +816,23 @@ export async function discoverSessionQueue({
     crowd,
     energy,
     artists,
-    maxResults: 30,
+    pageToken,
+    maxResults: 50,
   });
 
   const hooks = await readCuratedHooks();
+  const starterPool = queryStarterCatalog(await readStarterCatalog(), hooks, {
+    language,
+    genre,
+    mood,
+    occasion,
+    energy,
+    artists,
+  });
+
   const guestMatched =
     Array.isArray(artists) && artists.length > 0
-      ? queryStarterCatalog(await readStarterCatalog(), hooks, {
-          language,
-          artists,
-        }).filter((t) =>
+      ? starterPool.filter((t) =>
           artists.some(
             (a) =>
               t.artist.toLowerCase().includes(a.toLowerCase()) ||
@@ -834,19 +843,28 @@ export async function discoverSessionQueue({
 
   const mergedPool = [...guestMatched];
   const seen = new Set(guestMatched.map((t) => t.videoId));
-  for (const t of result.tracks) {
+  for (const t of [...result.tracks, ...starterPool]) {
     if (!seen.has(t.videoId)) {
       seen.add(t.videoId);
       mergedPool.push(t);
     }
   }
 
+  const excludeSet = new Set(
+    (Array.isArray(excludeVideoIds) ? excludeVideoIds : []).map((id) => String(id).trim())
+  );
+  const unplayedPool =
+    excludeSet.size > 0
+      ? mergedPool.filter((t) => !excludeSet.has(t.videoId))
+      : mergedPool;
+  const candidatePool = unplayedPool.length > 0 ? unplayedPool : mergedPool;
+
   const targetSeconds = Math.max(10, Number(targetMinutes) || 30) * 60;
   const minTracks = 12;
   const selected = [];
   let accumulated = 0;
 
-  for (const track of mergedPool) {
+  for (const track of candidatePool) {
     selected.push(track);
     accumulated += track.durationSeconds && track.durationSeconds > 0 ? track.durationSeconds : 210;
     if (accumulated >= targetSeconds && selected.length >= minTracks) {
@@ -858,6 +876,7 @@ export async function discoverSessionQueue({
     tracks: selected,
     estimatedDurationSeconds: accumulated,
     queryUsed: result.queryUsed,
+    nextPageToken: result.nextPageToken || null,
     cached: result.cached,
     source: result.source,
     apiConfigured: result.apiConfigured,

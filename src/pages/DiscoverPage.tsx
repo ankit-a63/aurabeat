@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
-  AlertCircle,
   ArrowRight,
   Flame,
   Link2,
@@ -11,11 +10,9 @@ import {
   Sparkles,
 } from 'lucide-react';
 import {
-  configureYouTubeKey,
   discoverYouTubeSession,
   fetchSimilarYouTube,
   fetchTrendingYouTube,
-  fetchYouTubeStatus,
   resolveYouTubeInput,
   searchYouTube,
 } from '@/api/youtubeApi';
@@ -40,8 +37,6 @@ const CURATED_LISTS = [
 export const DiscoverPage: React.FC = () => {
   const navigate = useNavigate();
   const {
-    apiConfigured,
-    setApiConfigured,
     setConfig,
     startSession,
     enqueueTrack,
@@ -64,20 +59,11 @@ export const DiscoverPage: React.FC = () => {
   const [manualFeedback, setManualFeedback] = useState<string | null>(null);
   const [similarSeed, setSimilarSeed] = useState<YouTubeTrack | null>(null);
   const [catalogSource, setCatalogSource] = useState<'youtube-api' | 'starter-catalog' | null>(null);
-  const [apiKeyInput, setApiKeyInput] = useState('');
-  const [apiKeyMsg, setApiKeyMsg] = useState<string | null>(null);
-  const [savingKey, setSavingKey] = useState(false);
   const [freeIdeas, setFreeIdeas] = useState<
     { trackName: string; artistName: string; artwork: string }[]
   >([]);
 
   const abortRef = useRef<AbortController | null>(null);
-
-  useEffect(() => {
-    fetchYouTubeStatus()
-      .then((s) => setApiConfigured(s.configured))
-      .catch(() => setApiConfigured(false));
-  }, [setApiConfigured]);
 
   useEffect(() => {
     const sp = new URLSearchParams({
@@ -143,7 +129,6 @@ export const DiscoverPage: React.FC = () => {
   };
 
   useEffect(() => {
-    if (apiConfigured === null) return;
     const timer = window.setTimeout(() => {
       if (query.trim() || genre !== 'All' || mood !== 'All') {
         runSearch('');
@@ -153,7 +138,7 @@ export const DiscoverPage: React.FC = () => {
     }, 300);
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query, language, genre, mood, apiConfigured]);
+  }, [query, language, genre, mood]);
 
   const handleFindSimilar = async (track: YouTubeTrack) => {
     setMode('similar');
@@ -260,62 +245,6 @@ export const DiscoverPage: React.FC = () => {
           </button>
         ))}
       </div>
-
-      {/* Starter Mode + In-App Free API Key Connect */}
-      {apiConfigured === false && (
-        <div className="ab-panel rounded-2xl border-white/15 p-4 text-xs text-white/80">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-start gap-2.5">
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#c8ff00]" aria-hidden="true" />
-              <div>
-                <p className="font-semibold text-white">
-                  Built-In Verified Catalog ({tracks.length} songs ready) • Free Live Search Option
-                </p>
-                <p className="mt-0.5 text-white/55">
-                  Paste your free Google Cloud <code className="text-[#c8ff00]">YOUTUBE_API_KEY</code> (10,000 free units/day) to search unlimited songs.
-                </p>
-              </div>
-            </div>
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                if (!apiKeyInput.trim()) return;
-                setSavingKey(true);
-                setApiKeyMsg(null);
-                try {
-                  await configureYouTubeKey(apiKeyInput.trim());
-                  setApiConfigured(true);
-                  setApiKeyInput('');
-                  setApiKeyMsg('YouTube API Key connected! Live search enabled.');
-                  runSearch('');
-                } catch (err) {
-                  setApiKeyMsg(err instanceof Error ? err.message : 'Invalid API key.');
-                } finally {
-                  setSavingKey(false);
-                }
-              }}
-              className="flex shrink-0 gap-2"
-            >
-              <input
-                type="password"
-                aria-label="YouTube Data API v3 Key"
-                value={apiKeyInput}
-                onChange={(e) => setApiKeyInput(e.target.value)}
-                placeholder="Paste free YOUTUBE_API_KEY..."
-                className="w-44 rounded-lg border border-white/15 bg-black px-3 py-1.5 text-xs text-white"
-              />
-              <button
-                type="submit"
-                disabled={savingKey}
-                className="rounded-lg bg-[#c8ff00] px-3.5 py-1.5 font-condensed text-sm text-[#070707]"
-              >
-                {savingKey ? '...' : 'CONNECT'}
-              </button>
-            </form>
-          </div>
-          {apiKeyMsg && <p className="mt-2 text-[#c8ff00]">{apiKeyMsg}</p>}
-        </div>
-      )}
 
       {/* Search + Direct URL */}
       <div className="ab-panel space-y-3 rounded-2xl p-4">

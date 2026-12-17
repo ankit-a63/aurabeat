@@ -160,8 +160,14 @@ export async function searchYouTube(params: {
 }
 
 export async function discoverYouTubeSession(
-  config: YouTubeSessionConfig
-): Promise<{ tracks: YouTubeTrack[]; estimatedDurationSeconds: number; queryUsed: string }> {
+  config: YouTubeSessionConfig,
+  options?: { excludeVideoIds?: string[]; pageToken?: string }
+): Promise<{
+  tracks: YouTubeTrack[];
+  estimatedDurationSeconds: number;
+  queryUsed: string;
+  nextPageToken?: string | null;
+}> {
   try {
     const res = await fetch('/api/youtube/discover', {
       method: 'POST',
@@ -175,12 +181,14 @@ export async function discoverYouTubeSession(
         energy: config.energy,
         artists: config.artists || [],
         targetMinutes: config.durationMinutes,
+        excludeVideoIds: options?.excludeVideoIds || [],
+        pageToken: options?.pageToken || '',
       }),
     });
     return await parseResponse(res);
   } catch (err) {
     if (isUnavailableError(err)) {
-      return discoverFallbackSession(config);
+      return discoverFallbackSession(config, options?.excludeVideoIds || []);
     }
     throw err;
   }

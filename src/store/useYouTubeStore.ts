@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { discoverYouTubeSession } from '@/api/youtubeApi';
 import { YouTubeSessionConfig, YouTubeTrack } from '@/types/music';
 
 export type YouTubePlayerStatus =
@@ -21,6 +22,8 @@ interface YouTubeState {
   playerStatus: YouTubePlayerStatus;
   playerError: string | null;
   isDiscovering: boolean;
+  isReplenishing: boolean;
+  nextPageToken: string | null;
   discoverError: string | null;
   apiConfigured: boolean | null;
   curatorPasscode: string;
@@ -32,7 +35,8 @@ interface YouTubeState {
   setApiConfigured: (configured: boolean) => void;
   setMixCutSeconds: (sec: 30 | 45 | 60) => void;
   setDiscovering: (loading: boolean, error?: string | null) => void;
-  startSession: (tracks: YouTubeTrack[]) => void;
+  startSession: (tracks: YouTubeTrack[], nextPageToken?: string | null) => void;
+  replenishQueue: (advanceOnSuccess?: boolean) => Promise<boolean>;
   enqueueTrack: (track: YouTubeTrack) => void;
   enqueueNext: (track: YouTubeTrack) => void;
   removeFromQueue: (index: number) => void;
@@ -58,6 +62,9 @@ interface YouTubeState {
   clearQueue: () => void;
 }
 
+let inflightReplenishPromise: Promise<boolean> | null = null;
+let pendingAdvanceAfterReplenish = false;
+
 export const useYouTubeStore = create<YouTubeState>((set, get) => ({
   config: {
     language: 'Hindi',
@@ -77,6 +84,8 @@ export const useYouTubeStore = create<YouTubeState>((set, get) => ({
   playerStatus: 'idle',
   playerError: null,
   isDiscovering: false,
+  isReplenishing: false,
+  nextPageToken: null,
   discoverError: null,
   apiConfigured: null,
   curatorPasscode: '',
@@ -94,15 +103,105 @@ export const useYouTubeStore = create<YouTubeState>((set, get) => ({
   setDiscovering: (isDiscovering, discoverError = null) =>
     set({ isDiscovering, discoverError }),
 
-  startSession: (tracks) =>
+  startSession: (tracks, nextPageToken = null) =>
     set((state) => ({
       queue: tracks,
       currentIndex: tracks.length > 0 ? 0 : -1,
       playerStatus: tracks.length > 0 ? 'loading' : 'idle',
       playerError: null,
       discoverError: null,
+      isReplenishing: false,
+      nextPageToken,
       sessionStartToken: state.sessionStartToken + 1,
     })),
+
+  replenishQueue: async (advanceOnSuccess = false) => {
+    if (advanceOnSuccess) {
+      pendingAdvanceAfterReplenish = true;
+    }
+    if (inflightReplenishPromise) {
+      return inflightReplenishPromise;
+    }
+
+    const run = async (): Promise<boolean> => {
+      const startState = get();
+      if (startState.queue.length === 0) return false;
+
+      set({ isReplenishing: true });
+      const requestedToken = startState.sessionStartToken;
+      try {
+        const res = await discoverYouTubeSession(startState.config, {
+          excludeVideoIds: startState.queue.map((t) => t.videoId),
+          pageToken: startState.nextPageToken || undefined,
+        });
+
+        const latest = get();
+        // User started a brand new set while this request was in flight
+        if (latest.sessionStartToken !== requestedToken) {
+          set({ isReplenishing: false });
+          return false;
+        }
+
+        const existingIds = new Set(latest.queue.map((t) => t.videoId));
+        const fresh = (res.tracks || []).filter((t) => !existingIds.has(t.videoId));
+        const shouldAdvance = pendingAdvanceAfterReplenish;
+        pendingAdvanceAfterReplenish = false;
+
+        if (fresh.length > 0) {
+          const firstNewIndex = latest.queue.length;
+          set((s) => ({
+            queue: [...s.queue, ...fresh],
+            nextPageToken: res.nextPageToken ?? null,
+            isReplenishing: false,
+            ...(shouldAdvance
+              ? {
+                  currentIndex: firstNewIndex,
+                  playerStatus: 'loading' as YouTubePlayerStatus,
+                  playerError: null,
+                }
+              : {}),
+          }));
+          return true;
+        }
+
+        // Catalog exhausted for this exact filter -> wrap seamlessly back to index 0 if advancing
+        set((s) => ({
+          isReplenishing: false,
+          nextPageToken: null,
+          ...(shouldAdvance && s.queue.length > 0
+            ? {
+                currentIndex: 0,
+                playerStatus: 'loading' as YouTubePlayerStatus,
+                playerError: null,
+                sessionStartToken: s.sessionStartToken + 1,
+              }
+            : {}),
+        }));
+        return shouldAdvance && latest.queue.length > 0;
+      } catch {
+        const latest = get();
+        const shouldAdvance = pendingAdvanceAfterReplenish;
+        pendingAdvanceAfterReplenish = false;
+        set((s) => ({
+          isReplenishing: false,
+          ...(shouldAdvance && s.queue.length > 0
+            ? {
+                currentIndex: 0,
+                playerStatus: 'loading' as YouTubePlayerStatus,
+                playerError: null,
+                sessionStartToken: s.sessionStartToken + 1,
+              }
+            : {}),
+        }));
+        return shouldAdvance && latest.queue.length > 0;
+      } finally {
+        inflightReplenishPromise = null;
+      }
+    };
+
+    inflightReplenishPromise = run();
+    return inflightReplenishPromise;
+  },
 
   enqueueTrack: (track) =>
     set((state) => {
@@ -190,11 +289,20 @@ export const useYouTubeStore = create<YouTubeState>((set, get) => ({
   nextTrack: () => {
     const state = get();
     if (state.currentIndex + 1 < state.queue.length) {
+      const nextIdx = state.currentIndex + 1;
       set({
-        currentIndex: state.currentIndex + 1,
+        currentIndex: nextIdx,
         playerStatus: 'loading',
         playerError: null,
       });
+      if (state.queue.length - 1 - nextIdx <= 2 && !state.isReplenishing) {
+        void get().replenishQueue(false);
+      }
+      return true;
+    }
+    if (state.queue.length > 0) {
+      set({ playerStatus: 'loading', playerError: null });
+      void get().replenishQueue(true);
       return true;
     }
     set({ playerStatus: 'ended' });

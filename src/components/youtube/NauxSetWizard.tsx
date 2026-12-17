@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Sun, X } from 'lucide-react';
 import { fetchCatalogCounts } from '@/api/youtubeApi';
-import { useAuthStore } from '@/store/useAuthStore';
 import { EnergyLevel, YouTubeSessionConfig } from '@/types/music';
 
 interface StyleItem {
@@ -88,7 +87,6 @@ export const NauxSetWizard: React.FC<NauxSetWizardProps> = ({
   onBuildSet,
   embedded = false,
 }) => {
-  const { user, openAuthGate } = useAuthStore();
   const [wizardStep, setWizardStep] = useState<1 | 2 | 3 | 4 | 5>(1);
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [stylesByLanguage, setStylesByLanguage] = useState<Record<string, StyleItem[]>>({});
@@ -211,25 +209,10 @@ export const NauxSetWizard: React.FC<NauxSetWizardProps> = ({
     }
   };
 
-  const userInitial = user?.name?.trim()?.charAt(0)?.toUpperCase() || 'A';
-
   return (
     <div className={`mx-auto w-full max-w-[920px] ${embedded ? '' : 'py-4'}`}>
-      {/* Top Right Header: Account badge (if signed in) + X / 5 + Close X */}
+      {/* Top Right Header: X / 5 + Close X */}
       <div className="mb-3 flex items-center justify-end gap-3.5 font-display text-lg tracking-wide text-white/55">
-        {wizardStep === 1 && user ? (
-          <button
-            type="button"
-            onClick={openAuthGate}
-            className="inline-flex items-center gap-2 text-white hover:text-[#c8ff00]"
-          >
-            <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[#c8ff00] font-display text-xs text-[#070707]">
-              {userInitial}
-            </span>
-            <span>MY SETS</span>
-          </button>
-        ) : null}
-
         <span className="tabular-nums text-white/45">{wizardStep} / 5</span>
 
         {wizardStep > 1 && (

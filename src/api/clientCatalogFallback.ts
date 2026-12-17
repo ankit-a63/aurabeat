@@ -172,7 +172,10 @@ export async function queryFallbackCatalog(params: {
   return scored.slice(0, params.maxResults || 30).map((s) => s.track);
 }
 
-export async function discoverFallbackSession(config: YouTubeSessionConfig): Promise<{
+export async function discoverFallbackSession(
+  config: YouTubeSessionConfig,
+  excludeVideoIds: string[] = []
+): Promise<{
   tracks: YouTubeTrack[];
   estimatedDurationSeconds: number;
   queryUsed: string;
@@ -184,13 +187,17 @@ export async function discoverFallbackSession(config: YouTubeSessionConfig): Pro
     occasion: config.occasion,
     energy: config.energy,
     artists: config.artists,
-    maxResults: 40,
+    maxResults: 250,
   });
+
+  const excludeSet = new Set(excludeVideoIds.map((id) => id.trim()));
+  const unplayed = excludeSet.size > 0 ? pool.filter((t) => !excludeSet.has(t.videoId)) : pool;
+  const sourcePool = unplayed.length > 0 ? unplayed : pool;
 
   const targetSec = Math.max(10, config.durationMinutes || 30) * 60;
   const selected: YouTubeTrack[] = [];
   let acc = 0;
-  for (const t of pool) {
+  for (const t of sourcePool) {
     selected.push(t);
     acc += t.durationSeconds || 210;
     if (acc >= targetSec && selected.length >= 12) break;

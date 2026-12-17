@@ -17,7 +17,6 @@ import {
 } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
 import { DeveloperCredit } from './DeveloperCredit';
-import { useAuthStore } from '@/store/useAuthStore';
 
 interface NavItem {
   to: string;
@@ -34,14 +33,13 @@ const ALL_PAGES: NavItem[] = [
   { to: '/playlists', label: 'My Playlists', icon: ListMusic },
   { to: '/visualizer', label: '3D Stage', icon: Sparkles },
   { to: '/history', label: 'Session History', icon: History },
-  { to: '/settings', label: 'Settings & API Key', icon: Settings },
+  { to: '/settings', label: 'Settings', icon: Settings },
   { to: '/about', label: 'About AURABEAT', icon: Info },
 ];
 
 export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const drawerRef = useRef<HTMLDialogElement | null>(null);
   const location = useLocation();
-  const { user, openAuthGate, signOut } = useAuthStore();
   const [installReady, setInstallReady] = useState(
     () => typeof window !== 'undefined' && Boolean((window as Window & { __aurabeatInstallPrompt?: unknown }).__aurabeatInstallPrompt)
   );
@@ -228,32 +226,6 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               >
                 <Download className="h-4 w-4" aria-hidden="true" />
                 INSTALL AURABEAT APP
-              </button>
-            )}
-            {user ? (
-              <div className="flex items-center justify-between gap-2 rounded-xl border border-white/15 bg-[#0c0c0c] p-3 text-xs">
-                <div className="min-w-0">
-                  <div className="truncate font-semibold text-white">{user.name}</div>
-                  <div className="truncate text-white/45">{user.email}</div>
-                </div>
-                <button
-                  type="button"
-                  onClick={signOut}
-                  className="shrink-0 rounded-lg border border-white/15 px-2.5 py-1 font-condensed text-xs text-white/75 hover:border-[#c8ff00] hover:text-white"
-                >
-                  SIGN OUT
-                </button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => {
-                  closeDrawer();
-                  openAuthGate();
-                }}
-                className="w-full rounded-xl bg-[#c8ff00] py-2.5 font-display text-base text-[#070707] transition hover:brightness-110"
-              >
-                CONTINUE WITH GOOGLE
               </button>
             )}
 

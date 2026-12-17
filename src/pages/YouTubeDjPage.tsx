@@ -20,7 +20,6 @@ import { BrandLogo } from '@/components/BrandLogo';
 import { CuratorHookModal } from '@/components/youtube/CuratorHookModal';
 import { NauxSetWizard } from '@/components/youtube/NauxSetWizard';
 import { YouTubePlayerStage } from '@/components/youtube/YouTubePlayerStage';
-import { useAuthStore } from '@/store/useAuthStore';
 import { useLocalLibraryStore } from '@/store/useLocalLibraryStore';
 import { useYouTubeStore } from '@/store/useYouTubeStore';
 import { YouTubeSessionConfig, YouTubeTrack } from '@/types/music';
@@ -54,11 +53,13 @@ export const YouTubeDjPage: React.FC = () => {
     playerStatus,
     playbackTime,
     isDiscovering,
+    isReplenishing,
     discoverError,
     setConfig,
     setApiConfigured,
     setDiscovering,
     startSession,
+    replenishQueue,
     enqueueTrack,
     enqueueNext,
     removeFromQueue,
@@ -72,7 +73,6 @@ export const YouTubeDjPage: React.FC = () => {
     clearQueue,
   } = useYouTubeStore();
 
-  const { user } = useAuthStore();
   const { recordSession } = useLocalLibraryStore();
 
   const [searchParams] = useSearchParams();
@@ -105,6 +105,18 @@ export const YouTubeDjPage: React.FC = () => {
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   }, [step]);
 
+  // Proactively replenish the next batch of songs before reaching the last track
+  useEffect(() => {
+    if (
+      step === 'stage' &&
+      queue.length > 0 &&
+      currentIndex >= Math.max(0, queue.length - 3) &&
+      !isReplenishing
+    ) {
+      void replenishQueue(false);
+    }
+  }, [step, queue.length, currentIndex, isReplenishing, replenishQueue]);
+
   const handleBuildSet = async (overrideCfg?: YouTubeSessionConfig) => {
     const finalConfig = overrideCfg || config;
     setConfig(finalConfig);
@@ -115,11 +127,11 @@ export const YouTubeDjPage: React.FC = () => {
       if (res.tracks.length === 0) {
         setDiscovering(
           false,
-          'No verified tracks matched this filter yet. Try another language or unlock free YouTube Data API v3 search in Settings.'
+          'No tracks matched this filter yet. Try another language or music style.'
         );
         return;
       }
-      startSession(res.tracks);
+      startSession(res.tracks, res.nextPageToken ?? null);
       setDiscovering(false, null);
       setStep('review');
     } catch (err) {
@@ -198,12 +210,6 @@ export const YouTubeDjPage: React.FC = () => {
           )}
 
           <div className="flex items-center gap-2">
-            {user && (
-              <span className="hidden items-center gap-1.5 rounded-full border border-[#c8ff00]/40 bg-[#c8ff00]/10 px-3 py-1 font-condensed text-xs text-[#c8ff00] sm:inline-flex">
-                ● {user.name.split(' ')[0]}
-              </span>
-            )}
-
             {step === 'vibe' && (
               <span className="hidden font-condensed text-xs tracking-wider text-white/50 sm:inline">
                 {queue.length} QUEUED
@@ -621,7 +627,7 @@ export const YouTubeDjPage: React.FC = () => {
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <button
                       type="button"
-                      disabled={currentIndex === -1 || currentIndex >= queue.length - 1}
+                      disabled={currentIndex === -1}
                       onClick={() => nextTrack()}
                       className="flex min-h-[84px] items-center justify-center rounded-2xl bg-[#c8ff00] font-display text-4xl tracking-wide text-[#070707] transition hover:brightness-110 disabled:bg-[#2a3300] disabled:text-[#070707]/60 sm:min-h-[96px]"
                     >

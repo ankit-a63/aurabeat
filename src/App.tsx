@@ -2,7 +2,6 @@ import React, { useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AppShell } from '@/components/AppShell';
 import { AboutPage } from '@/pages/AboutPage';
-import { GoogleAuthGate } from '@/components/GoogleAuthGate';
 import { DiscoverPage } from '@/pages/DiscoverPage';
 import { HistoryPage } from '@/pages/HistoryPage';
 import { LandingPage } from '@/pages/LandingPage';
@@ -12,7 +11,6 @@ import { PlaylistsPage } from '@/pages/PlaylistsPage';
 import { SettingsPage } from '@/pages/SettingsPage';
 import { VisualizerPage } from '@/pages/VisualizerPage';
 import { YouTubeDjPage } from '@/pages/YouTubeDjPage';
-import { useAuthStore } from '@/store/useAuthStore';
 import { useLocalLibraryStore } from '@/store/useLocalLibraryStore';
 
 const PAGE_TITLES: Record<string, string> = {
@@ -37,21 +35,12 @@ const RouteTitleSync: React.FC = () => {
   return null;
 };
 
-const AuthGateMount: React.FC = () => {
-  const { gateRequested, closeAuthGate } = useAuthStore();
-
-  if (!gateRequested) return null;
-  return <GoogleAuthGate hardLock={false} onDismiss={closeAuthGate} />;
-};
-
 export const App: React.FC = () => {
   const initializeLibrary = useLocalLibraryStore((s) => s.initialize);
-  const initAuth = useAuthStore((s) => s.initAuth);
 
   useEffect(() => {
     initializeLibrary();
-    initAuth();
-  }, [initializeLibrary, initAuth]);
+  }, [initializeLibrary]);
 
   return (
     <BrowserRouter>
@@ -71,7 +60,6 @@ export const App: React.FC = () => {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </AppShell>
-      <AuthGateMount />
     </BrowserRouter>
   );
 };

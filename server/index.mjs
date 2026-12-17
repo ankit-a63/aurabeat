@@ -203,6 +203,8 @@ app.post('/api/youtube/discover', async (req, res) => {
       energy = 'High',
       artists = [],
       targetMinutes = 30,
+      excludeVideoIds = [],
+      pageToken = '',
     } = req.body || {};
 
     const result = await discoverSessionQueue({
@@ -214,6 +216,8 @@ app.post('/api/youtube/discover', async (req, res) => {
       energy: String(energy),
       artists: Array.isArray(artists) ? artists.map(String) : [],
       targetMinutes: Number(targetMinutes),
+      excludeVideoIds: Array.isArray(excludeVideoIds) ? excludeVideoIds.map(String) : [],
+      pageToken: String(pageToken || ''),
     });
 
     res.json({ ok: true, ...result });
