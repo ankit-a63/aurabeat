@@ -147,6 +147,8 @@ export const YouTubePlayerStage: React.FC<YouTubePlayerStageProps> = ({
   const waveformRef = useRef<HTMLDivElement | null>(null);
   const draggingWaveRef = useRef(false);
   const userPausedRef = useRef(false);
+  const consecutiveErrorsRef = useRef(0);
+  const autoSkipTimerRef = useRef<number | null>(null);
   const [showDragHint, setShowDragHint] = useState(true);
 
   // Sync MediaSession metadata + Android lock-screen/notification controls
@@ -332,6 +334,7 @@ export const YouTubePlayerStage: React.FC<YouTubePlayerStageProps> = ({
                 autoplayCheckRef.current = null;
               }
               if (event.data === PlayerState.PLAYING) {
+                consecutiveErrorsRef.current = 0;
                 userPausedRef.current = false;
                 setPlayerStatus('playing');
                 setPlayerError(null);
@@ -358,6 +361,16 @@ export const YouTubePlayerStage: React.FC<YouTubePlayerStageProps> = ({
               const msg =
                 YT_ERROR_MESSAGES[event.data] ||
                 `YouTube player reported error code ${event.data}.`;
+              consecutiveErrorsRef.current += 1;
+              if (autoAdvanceRef.current && consecutiveErrorsRef.current <= 5) {
+                setPlayerStatus('loading');
+                setPlayerError(`${msg} Auto-skipping to next song...`);
+                if (autoSkipTimerRef.current) window.clearTimeout(autoSkipTimerRef.current);
+                autoSkipTimerRef.current = window.setTimeout(() => {
+                  nextTrack();
+                }, 700);
+                return;
+              }
               setPlayerStatus('error');
               setPlayerError(msg);
             },
@@ -375,6 +388,7 @@ export const YouTubePlayerStage: React.FC<YouTubePlayerStageProps> = ({
       cancelled = true;
       readyRef.current = false;
       if (autoplayCheckRef.current) window.clearTimeout(autoplayCheckRef.current);
+      if (autoSkipTimerRef.current) window.clearTimeout(autoSkipTimerRef.current);
       if (player) {
         try {
           player.destroy();
@@ -415,12 +429,13 @@ export const YouTubePlayerStage: React.FC<YouTubePlayerStageProps> = ({
       });
 
       if (autoplayCheckRef.current) window.clearTimeout(autoplayCheckRef.current);
+      if (autoSkipTimerRef.current) window.clearTimeout(autoSkipTimerRef.current);
       autoplayCheckRef.current = window.setTimeout(() => {
         const state = playerRef.current?.getPlayerState?.();
         if (state === -1 || state === 5) {
           setPlayerStatus('autoplay-blocked');
         }
-      }, 2600);
+      }, 6000);
     } catch {
       setPlayerStatus('error');
       setPlayerError('Failed to cue video in YouTube player.');

@@ -295,7 +295,7 @@ export const useYouTubeStore = create<YouTubeState>((set, get) => ({
         playerStatus: 'loading',
         playerError: null,
       });
-      if (state.queue.length - 1 - nextIdx <= 2 && !state.isReplenishing) {
+      if (state.queue.length - 1 - nextIdx <= 6 && !state.isReplenishing) {
         void get().replenishQueue(false);
       }
       return true;

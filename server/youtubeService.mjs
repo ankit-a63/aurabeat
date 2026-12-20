@@ -897,7 +897,7 @@ export async function discoverSessionQueue({
   }
 
   const targetSeconds = Math.max(10, Number(targetMinutes) || 30) * 60;
-  const minTracks = 12;
+  const minTracks = 24;
   const selected = [];
   let accumulated = 0;
 

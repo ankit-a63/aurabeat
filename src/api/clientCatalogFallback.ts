@@ -226,7 +226,7 @@ export async function discoverFallbackSession(
   for (const t of sourcePool) {
     selected.push(t);
     acc += t.durationSeconds || 210;
-    if (acc >= targetSec && selected.length >= 12) break;
+    if (acc >= targetSec && selected.length >= 24) break;
   }
   return {
     tracks: selected,

@@ -105,12 +105,12 @@ export const YouTubeDjPage: React.FC = () => {
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   }, [step]);
 
-  // Proactively replenish the next batch of songs before reaching the last track
+  // Proactively replenish the next batch of songs silently before reaching the last track
   useEffect(() => {
     if (
       step === 'stage' &&
       queue.length > 0 &&
-      currentIndex >= Math.max(0, queue.length - 3) &&
+      currentIndex >= Math.max(0, queue.length - 6) &&
       !isReplenishing
     ) {
       void replenishQueue(false);
