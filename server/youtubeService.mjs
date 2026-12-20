@@ -548,7 +548,12 @@ function queryStarterCatalog(
         score -= 2;
       }
 
-      if (genre && genre !== 'All' && item.genre.toLowerCase() === genre.toLowerCase()) {
+      if (genre && genre.toLowerCase() === 'bhakti') {
+        if (String(item.genre || '').toLowerCase() !== 'bhakti') {
+          return null;
+        }
+        score += 10;
+      } else if (genre && genre !== 'All' && item.genre.toLowerCase() === genre.toLowerCase()) {
         score += 5;
       }
       if (mood && mood !== 'All' && item.mood.toLowerCase() === mood.toLowerCase()) {
@@ -638,7 +643,10 @@ export async function searchYouTubeTracks({
 
   if (artistList.length > 0) {
     queryParts.push(artistList.length === 1 ? artistList[0] : `(${artistList.join(' OR ')})`);
-    if (!q.trim()) queryParts.push('official songs');
+    if (String(genre || '').toLowerCase() === 'bhakti') queryParts.push('bhakti bhajan');
+    else if (!q.trim()) queryParts.push('official songs');
+  } else if (String(genre || '').toLowerCase() === 'bhakti') {
+    queryParts.push('bhakti bhajan aarti chalisa devi geet');
   } else {
     if (genre && genre !== 'All') queryParts.push(genre);
     if (mood && mood !== 'All') queryParts.push(mood);
@@ -841,9 +849,15 @@ export async function discoverSessionQueue({
         )
       : [];
 
+  const isBhakti = String(genre || '').toLowerCase() === 'bhakti';
   const mergedPool = [...guestMatched];
   const seen = new Set(guestMatched.map((t) => t.videoId));
-  for (const t of [...result.tracks, ...starterPool]) {
+  // For Bhakti mode with mixed languages, lead with our curated Hindi + Bhojpuri Bhakti tracks
+  // interleaved cleanly alongside any live YouTube devotional results.
+  const combinedInput = isBhakti
+    ? [...starterPool, ...result.tracks]
+    : [...result.tracks, ...starterPool];
+  for (const t of combinedInput) {
     if (!seen.has(t.videoId)) {
       seen.add(t.videoId);
       mergedPool.push(t);
@@ -857,7 +871,30 @@ export async function discoverSessionQueue({
     excludeSet.size > 0
       ? mergedPool.filter((t) => !excludeSet.has(t.videoId))
       : mergedPool;
-  const candidatePool = unplayedPool.length > 0 ? unplayedPool : mergedPool;
+  const basePool = unplayedPool.length > 0 ? unplayedPool : mergedPool;
+
+  // Balance multiple languages cleanly (e.g. Hindi + Bhojpuri Bhakti alternating)
+  const langBuckets = new Map();
+  for (const t of basePool) {
+    const k = String(t.language || 'Other').toLowerCase();
+    if (!langBuckets.has(k)) langBuckets.set(k, []);
+    langBuckets.get(k).push(t);
+  }
+  let candidatePool = basePool;
+  if (langBuckets.size > 1) {
+    candidatePool = [];
+    const queues = Array.from(langBuckets.values());
+    let addedAny = true;
+    while (addedAny) {
+      addedAny = false;
+      for (const qList of queues) {
+        if (qList.length > 0) {
+          candidatePool.push(qList.shift());
+          addedAny = true;
+        }
+      }
+    }
+  }
 
   const targetSeconds = Math.max(10, Number(targetMinutes) || 30) * 60;
   const minTracks = 12;

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Sun, X } from 'lucide-react';
+import { Flame, Sun, X } from 'lucide-react';
 import { fetchCatalogCounts } from '@/api/youtubeApi';
 import { EnergyLevel, YouTubeSessionConfig } from '@/types/music';
 
@@ -29,10 +29,11 @@ interface NauxSetWizardProps {
 const WIZARD_LANGUAGES = [
   { id: 'Hindi', label: 'HINDI', badge: '' },
   { id: 'Punjabi', label: 'PUNJABI', badge: '' },
+  { id: 'Bhakti', label: 'BHAKTI', badge: 'HINDI + BHOJPURI' },
+  { id: 'Bhojpuri', label: 'BHOJPURI', badge: '' },
   { id: 'Rajasthani', label: 'RAJASTHANI', badge: 'JUST DROPPED' },
   { id: 'Marathi', label: 'MARATHI', badge: '' },
   { id: 'Haryanvi', label: 'HARYANVI', badge: '' },
-  { id: 'Bhojpuri', label: 'BHOJPURI', badge: '' },
   { id: 'Tamil', label: 'TAMIL', badge: '' },
   { id: 'Telugu', label: 'TELUGU', badge: '' },
   { id: 'Gujarati', label: 'GUJARATI', badge: '' },
@@ -65,6 +66,10 @@ const FALLBACK_STYLES: StyleItem[] = [
 
 const STYLE_TO_GENRE_MOOD: Record<string, { genre: string; mood: string }> = {
   Dance: { genre: 'Bollywood', mood: 'Dance' },
+  Bhakti: { genre: 'Bhakti', mood: 'Celebration' },
+  'Hindi + Bhojpuri': { genre: 'Bhakti', mood: 'Celebration' },
+  'Hindi Bhakti': { genre: 'Bhakti', mood: 'Celebration' },
+  'Bhojpuri Bhakti': { genre: 'Bhakti', mood: 'Celebration' },
   Party: { genre: 'Bollywood', mood: 'Party' },
   Retro: { genre: 'Retro', mood: 'Relaxed' },
   Romantic: { genre: 'Romantic', mood: 'Romantic' },
@@ -118,11 +123,48 @@ export const NauxSetWizard: React.FC<NauxSetWizardProps> = ({
       .catch(() => {});
   }, []);
 
+  const hindiBhaktiCount =
+    stylesByLanguage['Hindi']?.find((s) => s.id === 'Bhakti')?.count ?? 0;
+  const bhojpuriBhaktiCount =
+    stylesByLanguage['Bhojpuri']?.find((s) => s.id === 'Bhakti')?.count ?? 0;
+  const bhaktiCount = hindiBhaktiCount + bhojpuriBhaktiCount;
+
+  const resolveLangGenrePatch = (
+    langs: string[],
+    styles: string[]
+  ): Partial<YouTubeSessionConfig> => {
+    const hasBhaktiCard = langs.includes('Bhakti');
+    const hasHindiBhakti = styles.includes('Bhakti::Hindi Bhakti');
+    const hasBhojpuriBhakti = styles.includes('Bhakti::Bhojpuri Bhakti');
+    const hasBothBhakti = styles.includes('Bhakti::Hindi + Bhojpuri');
+
+    const baseLangs = new Set(langs.filter((l) => l !== 'Bhakti'));
+    if (hasBhaktiCard) {
+      if (hasHindiBhakti && !hasBhojpuriBhakti && !hasBothBhakti) {
+        baseLangs.add('Hindi');
+      } else if (hasBhojpuriBhakti && !hasHindiBhakti && !hasBothBhakti) {
+        baseLangs.add('Bhojpuri');
+      } else {
+        baseLangs.add('Hindi');
+        baseLangs.add('Bhojpuri');
+      }
+      return {
+        language: Array.from(baseLangs).join(',') || 'Hindi,Bhojpuri',
+        genre: 'Bhakti',
+        mood: 'Celebration',
+        occasion: 'Festival',
+      };
+    }
+    return {
+      language: Array.from(baseLangs).join(',') || 'Hindi',
+    };
+  };
+
   const toggleLanguage = (langId: string) => {
     setSelectedLangs((prev) => {
       const exists = prev.includes(langId);
       const next = exists ? prev.filter((l) => l !== langId) : [...prev, langId];
-      onUpdateConfig({ language: next.join(',') || langId });
+      onUpdateConfig(resolveLangGenrePatch(next, selectedStyles));
       return next;
     });
   };
@@ -133,8 +175,11 @@ export const NauxSetWizard: React.FC<NauxSetWizardProps> = ({
       const next = prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key];
       const latestStyleId = next.length > 0 ? next[next.length - 1].split('::')[1] : '';
       const mapped = STYLE_TO_GENRE_MOOD[latestStyleId];
+      const langPatch = resolveLangGenrePatch(selectedLangs, next);
       if (mapped) {
-        onUpdateConfig({ genre: mapped.genre, mood: mapped.mood });
+        onUpdateConfig({ ...langPatch, genre: mapped.genre, mood: mapped.mood });
+      } else {
+        onUpdateConfig(langPatch);
       }
       return next;
     });
@@ -152,9 +197,23 @@ export const NauxSetWizard: React.FC<NauxSetWizardProps> = ({
 
   const availableArtists = useMemo(() => {
     const set = new Set<string>();
+    const hasBhakti = selectedLangs.includes('Bhakti');
+    if (hasBhakti && !artistQuery.trim()) {
+      [
+        'Gulshan Kumar',
+        'Hariharan',
+        'Anuradha Paudwal',
+        'Pawan Singh',
+        'Khesari Lal Yadav',
+        'Kalpana',
+        'Anu Dubey',
+        'Ravindra Jain',
+      ].forEach((a) => set.add(a));
+    }
+
     const langsToScan = artistQuery.trim()
       ? Object.keys(artistsByLanguage)
-      : selectedLangs;
+      : selectedLangs.flatMap((l) => (l === 'Bhakti' ? ['Hindi', 'Bhojpuri'] : [l]));
 
     langsToScan.forEach((lang) => {
       const list = artistsByLanguage[lang] || [];
@@ -186,6 +245,24 @@ export const NauxSetWizard: React.FC<NauxSetWizardProps> = ({
     onBuildSet(shaadiCfg);
   };
 
+  const handleBhaktiQuick = () => {
+    const bhaktiCfg: YouTubeSessionConfig = {
+      ...config,
+      language: 'Hindi,Bhojpuri',
+      genre: 'Bhakti',
+      mood: 'Celebration',
+      occasion: 'Festival',
+      crowd: 'Family',
+      energy: 'Medium',
+      durationMinutes: 60,
+      artists: [],
+    };
+    setSelectedLangs(['Bhakti']);
+    setSelectedStyles([]);
+    onUpdateConfig(bhaktiCfg);
+    onBuildSet(bhaktiCfg);
+  };
+
   const resetWizard = () => {
     setWizardStep(1);
     setSelectedStyles([]);
@@ -201,9 +278,10 @@ export const NauxSetWizard: React.FC<NauxSetWizardProps> = ({
     if (wizardStep < 5) {
       setWizardStep((s) => (s + 1) as 1 | 2 | 3 | 4 | 5);
     } else {
+      const langGenrePatch = resolveLangGenrePatch(selectedLangs, selectedStyles);
       onBuildSet({
         ...config,
-        language: selectedLangs.join(',') || 'Hindi',
+        ...langGenrePatch,
         artists: selectedArtists,
       });
     }
@@ -249,6 +327,15 @@ export const NauxSetWizard: React.FC<NauxSetWizardProps> = ({
             <p className="text-base text-white/65">Pick every language the room wants.</p>
             <button
               type="button"
+              onClick={handleBhaktiQuick}
+              disabled={isDiscovering}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#ff9900]/75 bg-[#ff9900]/15 px-4 py-1.5 font-display text-sm tracking-wide text-[#ffb84d] shadow-[0_0_20px_rgba(255,153,0,0.28)] transition hover:bg-[#ff9900] hover:text-[#070707]"
+            >
+              <Flame className="h-3.5 w-3.5" aria-hidden="true" />
+              BHAKTI (HINDI + BHOJPURI) &rarr;
+            </button>
+            <button
+              type="button"
               onClick={handleShaadiQuick}
               disabled={isDiscovering}
               className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#ff7a00] to-[#ff9900] px-4 py-1.5 font-display text-sm tracking-wide text-[#070707] shadow-[0_0_24px_rgba(255,136,0,0.45)] transition hover:brightness-110"
@@ -261,7 +348,12 @@ export const NauxSetWizard: React.FC<NauxSetWizardProps> = ({
           <div className="mt-7 grid grid-cols-1 gap-3.5 sm:grid-cols-2">
             {WIZARD_LANGUAGES.map((lang) => {
               const active = selectedLangs.includes(lang.id);
-              const trackCount = counts[lang.id];
+              const trackCount =
+                lang.id === 'Bhakti'
+                  ? bhaktiCount > 0
+                    ? bhaktiCount
+                    : undefined
+                  : counts[lang.id];
               return (
                 <button
                   key={lang.id}
@@ -306,9 +398,15 @@ export const NauxSetWizard: React.FC<NauxSetWizardProps> = ({
           <div className="mt-6 space-y-6">
             {selectedLangs.map((langId) => {
               const items =
-                stylesByLanguage[langId] && stylesByLanguage[langId].length > 0
-                  ? stylesByLanguage[langId]
-                  : FALLBACK_STYLES;
+                langId === 'Bhakti'
+                  ? [
+                      { id: 'Hindi + Bhojpuri', label: 'HINDI + BHOJPURI', count: bhaktiCount },
+                      { id: 'Hindi Bhakti', label: 'HINDI BHAKTI', count: hindiBhaktiCount },
+                      { id: 'Bhojpuri Bhakti', label: 'BHOJPURI BHAKTI', count: bhojpuriBhaktiCount },
+                    ]
+                  : stylesByLanguage[langId] && stylesByLanguage[langId].length > 0
+                    ? stylesByLanguage[langId]
+                    : FALLBACK_STYLES;
               return (
                 <div key={langId}>
                   <h3 className="mb-2.5 font-display text-base tracking-wider text-white/50 uppercase">

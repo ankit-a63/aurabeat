@@ -155,7 +155,10 @@ export async function queryFallbackCatalog(params: {
       ) {
         score += 60;
       }
-      if (params.genre && params.genre !== 'All' && item.genre.toLowerCase() === params.genre.toLowerCase()) {
+      if (params.genre && params.genre.toLowerCase() === 'bhakti') {
+        if (item.genre.toLowerCase() !== 'bhakti') return null;
+        score += 10;
+      } else if (params.genre && params.genre !== 'All' && item.genre.toLowerCase() === params.genre.toLowerCase()) {
         score += 5;
       }
       if (params.mood && params.mood !== 'All' && item.mood.toLowerCase() === params.mood.toLowerCase()) {
@@ -192,7 +195,30 @@ export async function discoverFallbackSession(
 
   const excludeSet = new Set(excludeVideoIds.map((id) => id.trim()));
   const unplayed = excludeSet.size > 0 ? pool.filter((t) => !excludeSet.has(t.videoId)) : pool;
-  const sourcePool = unplayed.length > 0 ? unplayed : pool;
+  const basePool = unplayed.length > 0 ? unplayed : pool;
+
+  const buckets = new Map<string, YouTubeTrack[]>();
+  for (const t of basePool) {
+    const k = String(t.language || 'Other').toLowerCase();
+    if (!buckets.has(k)) buckets.set(k, []);
+    buckets.get(k)!.push(t);
+  }
+  let sourcePool = basePool;
+  if (buckets.size > 1) {
+    sourcePool = [];
+    const queues = Array.from(buckets.values());
+    let added = true;
+    while (added) {
+      added = false;
+      for (const qList of queues) {
+        const nextItem = qList.shift();
+        if (nextItem) {
+          sourcePool.push(nextItem);
+          added = true;
+        }
+      }
+    }
+  }
 
   const targetSec = Math.max(10, config.durationMinutes || 30) * 60;
   const selected: YouTubeTrack[] = [];

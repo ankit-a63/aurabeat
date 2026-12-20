@@ -26,6 +26,7 @@ export const ALL_LANGUAGES = [...INDIAN_LANGUAGES, ...INTERNATIONAL_LANGUAGES] a
 
 export const GENRES = [
   'Bollywood',
+  'Bhakti',
   'Pop',
   'Hip-Hop',
   'EDM',

@@ -24,6 +24,7 @@ import { formatTime } from '@/utils/format';
 const DISCOVER_LANGS = ['All', 'Hindi', 'Punjabi', 'English', 'Bhojpuri', 'Haryanvi', 'Tamil', 'Telugu', 'Spanish', 'Korean'];
 
 const CURATED_LISTS = [
+  { title: 'HINDI & BHOJPURI BHAKTI', sub: 'Hanuman Chalisa, Shiv, Krishna, Devi Geet & Chhath', lang: 'Hindi,Bhojpuri', genre: 'Bhakti', mood: 'Celebration' },
   { title: 'HINDI DANCE SONGS', sub: 'Bollywood dance-floor hits & party bangers', lang: 'Hindi', genre: 'Bollywood', mood: 'Party' },
   { title: 'PUNJABI PARTY HITS', sub: 'AP Dhillon, Diljit Dosanjh & Bhangra anthems', lang: 'Punjabi', genre: 'Dance', mood: 'Energetic' },
   { title: 'HINDI ROMANTIC & NIGHT DRIVE', sub: 'Arijit Singh, Pritam & late-night grooves', lang: 'Hindi', genre: 'Romantic', mood: 'Chill' },
