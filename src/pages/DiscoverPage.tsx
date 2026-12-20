@@ -10,6 +10,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import {
+  apiUrl,
   discoverYouTubeSession,
   fetchSimilarYouTube,
   fetchTrendingYouTube,
@@ -73,7 +74,7 @@ export const DiscoverPage: React.FC = () => {
       q: query,
       limit: '6',
     });
-    fetch(`/api/music/free-suggestions?${sp.toString()}`)
+    fetch(apiUrl(`/api/music/free-suggestions?${sp.toString()}`))
       .then((r) => r.json())
       .then((d) => {
         if (d?.ok && Array.isArray(d.suggestions)) setFreeIdeas(d.suggestions);

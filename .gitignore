@@ -8,3 +8,7 @@ server/data/cache.json
 *.aab
 *.keystore
 android-release/
+android/.gradle/
+android/local.properties
+android/**/build/
+android/captures/

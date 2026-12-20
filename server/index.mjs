@@ -29,9 +29,19 @@ const app = express();
 const PORT = Number(process.env.PORT) || 3001;
 const CURATOR_PASSCODE = process.env.CURATOR_PASSCODE || 'aurabeat-curator';
 
+const ALLOWED_ORIGINS = [
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+  'http://localhost:3001',
+  'http://localhost',
+  'https://localhost',
+  'capacitor://localhost',
+  'https://aurabeatt.vercel.app',
+];
+
 app.use(
   cors({
-    origin: process.env.CORS_ORIGIN || ['http://localhost:5173', 'http://127.0.0.1:5173'],
+    origin: process.env.CORS_ORIGIN || ALLOWED_ORIGINS,
   })
 );
 app.use(express.json({ limit: '256kb' }));

@@ -18,10 +18,22 @@ export interface YouTubeSearchResponse {
   queryUsed?: string;
 }
 
+const NATIVE_REMOTE_API = 'https://aurabeatt.vercel.app';
+
+export function apiUrl(path: string): string {
+  if (typeof window !== 'undefined') {
+    const cap = (window as Window & { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
+    if (cap?.isNativePlatform?.()) {
+      return `${NATIVE_REMOTE_API}${path}`;
+    }
+  }
+  return path;
+}
+
 export async function configureYouTubeKey(
   apiKey: string
 ): Promise<{ ok: boolean; configured: boolean }> {
-  const res = await fetch('/api/youtube/configure', {
+  const res = await fetch(apiUrl('/api/youtube/configure'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ apiKey }),
@@ -81,7 +93,7 @@ function isUnavailableError(err: unknown): boolean {
 
 export async function fetchCatalogCounts(): Promise<FallbackCatalogMeta | (FallbackCatalogMeta & { apiConfigured: boolean })> {
   try {
-    const res = await fetch('/api/youtube/catalog-counts');
+    const res = await fetch(apiUrl('/api/youtube/catalog-counts'));
     return await parseResponse(res);
   } catch (err) {
     if (isUnavailableError(err)) {
@@ -97,7 +109,7 @@ export async function fetchYouTubeStatus(): Promise<{
   curatedHooksCount: number;
 }> {
   try {
-    const res = await fetch('/api/youtube/status');
+    const res = await fetch(apiUrl('/api/youtube/status'));
     return await parseResponse(res);
   } catch (err) {
     if (isUnavailableError(err)) {
@@ -131,7 +143,7 @@ export async function searchYouTube(params: {
   if (params.maxResults) sp.set('maxResults', String(params.maxResults));
 
   try {
-    const res = await fetch(`/api/youtube/search?${sp.toString()}`, {
+    const res = await fetch(apiUrl(`/api/youtube/search?${sp.toString()}`), {
       signal: params.signal,
     });
     return await parseResponse(res);
@@ -169,7 +181,7 @@ export async function discoverYouTubeSession(
   nextPageToken?: string | null;
 }> {
   try {
-    const res = await fetch('/api/youtube/discover', {
+    const res = await fetch(apiUrl('/api/youtube/discover'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -201,7 +213,7 @@ export async function fetchTrendingYouTube(
   const sp = new URLSearchParams({ language });
   if (pageToken) sp.set('pageToken', pageToken);
   try {
-    const res = await fetch(`/api/youtube/trending?${sp.toString()}`);
+    const res = await fetch(apiUrl(`/api/youtube/trending?${sp.toString()}`));
     return await parseResponse(res);
   } catch (err) {
     if (isUnavailableError(err)) {
@@ -221,7 +233,7 @@ export async function fetchSimilarYouTube(track: YouTubeTrack): Promise<YouTubeS
     language: track.language,
   });
   try {
-    const res = await fetch(`/api/youtube/similar?${sp.toString()}`);
+    const res = await fetch(apiUrl(`/api/youtube/similar?${sp.toString()}`));
     return await parseResponse(res);
   } catch (err) {
     if (isUnavailableError(err)) {
@@ -247,7 +259,7 @@ export async function resolveYouTubeInput(
   input: string
 ): Promise<{ track: YouTubeTrack; apiConfigured?: boolean }> {
   try {
-    const res = await fetch('/api/youtube/resolve', {
+    const res = await fetch(apiUrl('/api/youtube/resolve'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ input }),
@@ -275,7 +287,7 @@ export async function fetchCuratedHooks(): Promise<{
   }>;
 }> {
   try {
-    const res = await fetch('/api/hooks');
+    const res = await fetch(apiUrl('/api/hooks'));
     return await parseResponse(res);
   } catch (err) {
     if (isUnavailableError(err)) {
@@ -299,7 +311,7 @@ export async function saveCuratedHook(
     mood?: string;
   }
 ) {
-  const res = await fetch('/api/hooks', {
+  const res = await fetch(apiUrl('/api/hooks'), {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',

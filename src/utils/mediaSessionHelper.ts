@@ -102,6 +102,32 @@ interface WakeLockSentinelLike {
 
 let activeWakeLock: WakeLockSentinelLike | null = null;
 
+export function syncNativeBackgroundAudio(
+  active: boolean,
+  title = 'AURABEAT Studio',
+  artist = 'Local DJ Deck'
+): void {
+  if (typeof window === 'undefined') return;
+  const bridge = (
+    window as Window & {
+      AurabeatNative?: {
+        startBackgroundAudio?: (title: string, artist: string) => void;
+        stopBackgroundAudio?: () => void;
+      };
+    }
+  ).AurabeatNative;
+  if (!bridge) return;
+  try {
+    if (active) {
+      bridge.startBackgroundAudio?.(title, artist);
+    } else {
+      bridge.stopBackgroundAudio?.();
+    }
+  } catch {
+    // ignore native bridge errors outside Android
+  }
+}
+
 export async function acquireScreenWakeLock(): Promise<boolean> {
   if (typeof navigator === 'undefined') return false;
   const wl = (

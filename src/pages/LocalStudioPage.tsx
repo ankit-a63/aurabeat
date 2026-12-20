@@ -12,6 +12,7 @@ import {
   clearMediaSession,
   syncMediaPosition,
   syncMediaSession,
+  syncNativeBackgroundAudio,
 } from '@/utils/mediaSessionHelper';
 
 export const LocalStudioPage: React.FC = () => {
@@ -49,8 +50,11 @@ export const LocalStudioPage: React.FC = () => {
     const anyPlaying = deckA.isPlaying || deckB.isPlaying;
     if (!activeReferenceTrack) {
       clearMediaSession();
+      syncNativeBackgroundAudio(false);
       return;
     }
+
+    syncNativeBackgroundAudio(anyPlaying, activeReferenceTrack.title, activeReferenceTrack.artist);
 
     const activeDeckId: DeckId =
       deckA.isPlaying || (!deckB.isPlaying && deckA.trackId === activeReferenceTrack.id) ? 'A' : 'B';
