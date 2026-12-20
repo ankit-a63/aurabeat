@@ -75,7 +75,7 @@ export const YouTubeDjPage: React.FC = () => {
 
   const { recordSession } = useLocalLibraryStore();
 
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const initialView = searchParams.get('view');
 
   const [step, setStep] = useState<'vibe' | 'review' | 'stage'>(() => {
@@ -92,8 +92,9 @@ export const YouTubeDjPage: React.FC = () => {
   useEffect(() => {
     if (initialView === 'review' && queue.length > 0) {
       setStep('review');
+      setSearchParams({}, { replace: true });
     }
-  }, [initialView, queue.length]);
+  }, [initialView, queue.length, setSearchParams]);
 
   useEffect(() => {
     fetchYouTubeStatus()
@@ -144,6 +145,9 @@ export const YouTubeDjPage: React.FC = () => {
 
   const handleApproveAndPlay = async () => {
     if (queue.length === 0) return;
+    if (searchParams.has('view')) {
+      setSearchParams({}, { replace: true });
+    }
     setStep('stage');
     if (currentIndex === -1) selectTrackIndex(0);
     else sendPlayerCommand('play');
