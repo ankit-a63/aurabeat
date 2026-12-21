@@ -57,9 +57,9 @@ export const LandingPage: React.FC = () => {
         setDiscovering(false, 'No verified tracks matched this language yet. Try another selection.');
         return;
       }
-      startSession(res.tracks);
+      startSession(res.tracks, res.nextPageToken ?? null);
       setDiscovering(false, null);
-      navigate('/youtube-dj?view=review');
+      navigate('/youtube-dj');
     } catch (err) {
       setDiscovering(false, err instanceof Error ? err.message : 'Unable to discover tracks.');
     }

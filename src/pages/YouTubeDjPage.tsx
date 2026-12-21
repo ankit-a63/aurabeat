@@ -76,12 +76,9 @@ export const YouTubeDjPage: React.FC = () => {
   const { recordSession } = useLocalLibraryStore();
 
   const [searchParams, setSearchParams] = useSearchParams();
-  const initialView = searchParams.get('view');
-
-  const [step, setStep] = useState<'vibe' | 'review' | 'stage'>(() => {
-    if (initialView === 'review' && queue.length > 0) return 'review';
-    return queue.length > 0 ? 'stage' : 'vibe';
-  });
+  const [step, setStep] = useState<'vibe' | 'review' | 'stage'>(() =>
+    queue.length > 0 ? 'stage' : 'vibe'
+  );
   const [showQueueDrawer, setShowQueueDrawer] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
   const [addUrlInput, setAddUrlInput] = useState('');
@@ -90,11 +87,10 @@ export const YouTubeDjPage: React.FC = () => {
   const [confirmEndTap, setConfirmEndTap] = useState(false);
 
   useEffect(() => {
-    if (initialView === 'review' && queue.length > 0) {
-      setStep('review');
+    if (searchParams.has('view')) {
       setSearchParams({}, { replace: true });
     }
-  }, [initialView, queue.length, setSearchParams]);
+  }, [searchParams, setSearchParams]);
 
   useEffect(() => {
     fetchYouTubeStatus()
@@ -134,7 +130,20 @@ export const YouTubeDjPage: React.FC = () => {
       }
       startSession(res.tracks, res.nextPageToken ?? null);
       setDiscovering(false, null);
-      setStep('review');
+      setStep('stage');
+      void recordSession({
+        id: createId('yt'),
+        engine: 'youtube',
+        startedAt: new Date().toISOString(),
+        label: `${finalConfig.language} ${finalConfig.mood} • ${finalConfig.occasion}`,
+        configSummary: `${finalConfig.genre} • ${finalConfig.crowd} • ${finalConfig.energy} Energy • ${finalConfig.durationMinutes}m`,
+        tracks: res.tracks.slice(0, 8).map((t) => ({
+          id: t.videoId,
+          title: t.title,
+          artist: t.artist,
+          playedAt: new Date().toISOString(),
+        })),
+      });
     } catch (err) {
       setDiscovering(
         false,
