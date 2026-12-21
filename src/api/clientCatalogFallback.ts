@@ -175,9 +175,19 @@ export async function queryFallbackCatalog(params: {
   return scored.slice(0, params.maxResults || 30).map((s) => s.track);
 }
 
+function shuffleTracks(list: YouTubeTrack[]): YouTubeTrack[] {
+  const arr = [...list];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
 export async function discoverFallbackSession(
   config: YouTubeSessionConfig,
-  excludeVideoIds: string[] = []
+  excludeVideoIds: string[] = [],
+  recentVideoIds: string[] = []
 ): Promise<{
   tracks: YouTubeTrack[];
   estimatedDurationSeconds: number;
@@ -190,12 +200,49 @@ export async function discoverFallbackSession(
     occasion: config.occasion,
     energy: config.energy,
     artists: config.artists,
-    maxResults: 250,
+    maxResults: 300,
   });
 
+  const targetGenreLower = String(config.genre || '').toLowerCase();
+  const targetMoodLower = String(config.mood || '').toLowerCase();
+  const artistList = (config.artists || []).map((a) => a.trim().toLowerCase()).filter(Boolean);
+
+  const artistBucket: YouTubeTrack[] = [];
+  const exactBucket: YouTubeTrack[] = [];
+  const restBucket: YouTubeTrack[] = [];
+
+  for (const t of pool) {
+    if (
+      artistList.length > 0 &&
+      artistList.some(
+        (a) => t.artist.toLowerCase().includes(a) || t.title.toLowerCase().includes(a)
+      )
+    ) {
+      artistBucket.push(t);
+    } else if (
+      (targetGenreLower && targetGenreLower !== 'all' && t.genre.toLowerCase() === targetGenreLower) ||
+      (targetMoodLower && targetMoodLower !== 'all' && t.mood.toLowerCase() === targetMoodLower)
+    ) {
+      exactBucket.push(t);
+    } else {
+      restBucket.push(t);
+    }
+  }
+
+  const shuffledPool = [
+    ...shuffleTracks(artistBucket),
+    ...shuffleTracks(exactBucket),
+    ...shuffleTracks(restBucket),
+  ];
+
   const excludeSet = new Set(excludeVideoIds.map((id) => id.trim()));
-  const unplayed = excludeSet.size > 0 ? pool.filter((t) => !excludeSet.has(t.videoId)) : pool;
-  const basePool = unplayed.length > 0 ? unplayed : pool;
+  const recentSet = new Set(recentVideoIds.map((id) => id.trim()));
+  const unplayed = excludeSet.size > 0 ? shuffledPool.filter((t) => !excludeSet.has(t.videoId)) : shuffledPool;
+  const candidatePool = unplayed.length > 0 ? unplayed : shuffledPool;
+
+  const brandNew = candidatePool.filter((t) => !recentSet.has(t.videoId));
+  const recentlyHeard = candidatePool.filter((t) => recentSet.has(t.videoId));
+  const basePool = [...brandNew, ...recentlyHeard];
 
   const buckets = new Map<string, YouTubeTrack[]>();
   for (const t of basePool) {

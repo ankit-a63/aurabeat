@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { discoverYouTubeSession } from '@/api/youtubeApi';
+import { discoverYouTubeSession, rememberPlayedVideoIds } from '@/api/youtubeApi';
 import { YouTubeSessionConfig, YouTubeTrack } from '@/types/music';
 
 export type YouTubePlayerStatus =
@@ -103,7 +103,10 @@ export const useYouTubeStore = create<YouTubeState>((set, get) => ({
   setDiscovering: (isDiscovering, discoverError = null) =>
     set({ isDiscovering, discoverError }),
 
-  startSession: (tracks, nextPageToken = null) =>
+  startSession: (tracks, nextPageToken = null) => {
+    if (tracks.length > 0) {
+      rememberPlayedVideoIds(tracks.slice(0, 6).map((t) => t.videoId));
+    }
     set((state) => ({
       queue: tracks,
       currentIndex: tracks.length > 0 ? 0 : -1,
@@ -113,7 +116,8 @@ export const useYouTubeStore = create<YouTubeState>((set, get) => ({
       isReplenishing: false,
       nextPageToken,
       sessionStartToken: state.sessionStartToken + 1,
-    })),
+    }));
+  },
 
   replenishQueue: async (advanceOnSuccess = false) => {
     if (advanceOnSuccess) {
@@ -278,6 +282,8 @@ export const useYouTubeStore = create<YouTubeState>((set, get) => ({
   selectTrackIndex: (index) =>
     set((state) => {
       if (index < 0 || index >= state.queue.length) return state;
+      const chosen = state.queue[index];
+      if (chosen) rememberPlayedVideoIds([chosen.videoId]);
       return {
         currentIndex: index,
         playerStatus: 'loading',
@@ -290,6 +296,8 @@ export const useYouTubeStore = create<YouTubeState>((set, get) => ({
     const state = get();
     if (state.currentIndex + 1 < state.queue.length) {
       const nextIdx = state.currentIndex + 1;
+      const nextItem = state.queue[nextIdx];
+      if (nextItem) rememberPlayedVideoIds([nextItem.videoId]);
       set({
         currentIndex: nextIdx,
         playerStatus: 'loading',

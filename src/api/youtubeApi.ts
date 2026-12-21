@@ -171,6 +171,30 @@ export async function searchYouTube(params: {
   }
 }
 
+const RECENT_YT_IDS_KEY = 'aurabeat_recent_yt_v1';
+
+export function getRecentVideoIds(): string[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(RECENT_YT_IDS_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.filter((id) => typeof id === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+export function rememberPlayedVideoIds(ids: string[]): void {
+  if (typeof window === 'undefined' || !ids.length) return;
+  try {
+    const existing = getRecentVideoIds().filter((id) => !ids.includes(id));
+    const merged = [...existing, ...ids].slice(-120);
+    window.localStorage.setItem(RECENT_YT_IDS_KEY, JSON.stringify(merged));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
 export async function discoverYouTubeSession(
   config: YouTubeSessionConfig,
   options?: { excludeVideoIds?: string[]; pageToken?: string }
@@ -180,6 +204,7 @@ export async function discoverYouTubeSession(
   queryUsed: string;
   nextPageToken?: string | null;
 }> {
+  const recentIds = getRecentVideoIds();
   try {
     const res = await fetch(apiUrl('/api/youtube/discover'), {
       method: 'POST',
@@ -194,13 +219,14 @@ export async function discoverYouTubeSession(
         artists: config.artists || [],
         targetMinutes: config.durationMinutes,
         excludeVideoIds: options?.excludeVideoIds || [],
+        recentVideoIds: recentIds,
         pageToken: options?.pageToken || '',
       }),
     });
     return await parseResponse(res);
   } catch (err) {
     if (isUnavailableError(err)) {
-      return discoverFallbackSession(config, options?.excludeVideoIds || []);
+      return discoverFallbackSession(config, options?.excludeVideoIds || [], recentIds);
     }
     throw err;
   }

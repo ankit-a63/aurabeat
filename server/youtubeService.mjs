@@ -803,6 +803,15 @@ export async function getTrendingMusic({ language = 'English', maxResults = 12, 
   };
 }
 
+function shuffleArray(list) {
+  const arr = [...list];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
 export async function discoverSessionQueue({
   language = 'Hindi',
   genre = 'Bollywood',
@@ -813,6 +822,7 @@ export async function discoverSessionQueue({
   artists = [],
   targetMinutes = 30,
   excludeVideoIds = [],
+  recentVideoIds = [],
   pageToken = '',
 }) {
   const result = await searchYouTubeTracks({
@@ -840,24 +850,37 @@ export async function discoverSessionQueue({
 
   const guestMatched =
     Array.isArray(artists) && artists.length > 0
-      ? starterPool.filter((t) =>
-          artists.some(
-            (a) =>
-              t.artist.toLowerCase().includes(a.toLowerCase()) ||
-              t.title.toLowerCase().includes(a.toLowerCase())
+      ? shuffleArray(
+          starterPool.filter((t) =>
+            artists.some(
+              (a) =>
+                t.artist.toLowerCase().includes(a.toLowerCase()) ||
+                t.title.toLowerCase().includes(a.toLowerCase())
+            )
           )
         )
       : [];
 
   const isBhakti = String(genre || '').toLowerCase() === 'bhakti';
-  const mergedPool = [...guestMatched];
-  const seen = new Set(guestMatched.map((t) => t.videoId));
-  // For Bhakti mode with mixed languages, lead with our curated Hindi + Bhojpuri Bhakti tracks
-  // interleaved cleanly alongside any live YouTube devotional results.
-  const combinedInput = isBhakti
+  // Shuffle top and secondary pools so every click creates a fresh set while preserving vibe relevance
+  const targetGenreLower = String(genre || '').toLowerCase();
+  const targetMoodLower = String(mood || '').toLowerCase();
+  const combinedRaw = isBhakti
     ? [...starterPool, ...result.tracks]
     : [...result.tracks, ...starterPool];
-  for (const t of combinedInput) {
+
+  const exactVibePool = [];
+  const generalVibePool = [];
+  for (const t of combinedRaw) {
+    const gMatch = targetGenreLower && targetGenreLower !== 'all' && String(t.genre || '').toLowerCase() === targetGenreLower;
+    const mMatch = targetMoodLower && targetMoodLower !== 'all' && String(t.mood || '').toLowerCase() === targetMoodLower;
+    if (gMatch || mMatch) exactVibePool.push(t);
+    else generalVibePool.push(t);
+  }
+
+  const mergedPool = [...guestMatched];
+  const seen = new Set(guestMatched.map((t) => t.videoId));
+  for (const t of [...shuffleArray(exactVibePool), ...shuffleArray(generalVibePool)]) {
     if (!seen.has(t.videoId)) {
       seen.add(t.videoId);
       mergedPool.push(t);
@@ -867,11 +890,20 @@ export async function discoverSessionQueue({
   const excludeSet = new Set(
     (Array.isArray(excludeVideoIds) ? excludeVideoIds : []).map((id) => String(id).trim())
   );
-  const unplayedPool =
+  const recentSet = new Set(
+    (Array.isArray(recentVideoIds) ? recentVideoIds : []).map((id) => String(id).trim())
+  );
+
+  const notInQueue =
     excludeSet.size > 0
       ? mergedPool.filter((t) => !excludeSet.has(t.videoId))
       : mergedPool;
-  const basePool = unplayedPool.length > 0 ? unplayedPool : mergedPool;
+  const unplayedPool = notInQueue.length > 0 ? notInQueue : mergedPool;
+
+  // Put songs NOT heard recently first; only append recently heard songs at the tail if pool is small
+  const brandNewPool = unplayedPool.filter((t) => !recentSet.has(t.videoId));
+  const recentlyHeardPool = unplayedPool.filter((t) => recentSet.has(t.videoId));
+  const basePool = [...brandNewPool, ...recentlyHeardPool];
 
   // Balance multiple languages cleanly (e.g. Hindi + Bhojpuri Bhakti alternating)
   const langBuckets = new Map();

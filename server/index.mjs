@@ -214,6 +214,7 @@ app.post('/api/youtube/discover', async (req, res) => {
       artists = [],
       targetMinutes = 30,
       excludeVideoIds = [],
+      recentVideoIds = [],
       pageToken = '',
     } = req.body || {};
 
@@ -227,6 +228,7 @@ app.post('/api/youtube/discover', async (req, res) => {
       artists: Array.isArray(artists) ? artists.map(String) : [],
       targetMinutes: Number(targetMinutes),
       excludeVideoIds: Array.isArray(excludeVideoIds) ? excludeVideoIds.map(String) : [],
+      recentVideoIds: Array.isArray(recentVideoIds) ? recentVideoIds.map(String) : [],
       pageToken: String(pageToken || ''),
     });
 
